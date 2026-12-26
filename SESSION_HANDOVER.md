@@ -13,6 +13,7 @@
 - `ignore_changes` stops a base image change from replacing existing VM disks
 - Docs no longer advise deleting the base image, which existing VMs depend on
 - A failed `provision-vm.sh` re-run no longer destroys a VM that already existed
+- `destroy-vm.sh` keeps the `[vms]` group when it regenerates the inventory
 - 66 `command | grep -q` races fixed, so CI's ShellCheck passes again
 - `test_inventory_fragments.sh` no longer deletes the real `ansible/inventory.d/*.ini`
 
@@ -32,9 +33,9 @@ Tried and dropped: Terraform `wait_for_lease` gave no gain (guest boot is the li
 
 ## 🎯 Current Project State
 
-**Tests**: 12 suites pass. `test_ansible_variables.sh`, `test_deploy_keys.sh` and
-`test_infrastructure_setup.sh` fail identically on master.
-**Not run**: `test_rollback_integration.sh`; `test_vm_ssh.sh` was interrupted (both provision real VMs).
+**Tests**: All suites pass locally, including the four that used to fail.
+`test_rollback_integration.sh` runs again after repairs: it now sets the username,
+gives each VM its own workspace, and works on a private copy of the playbook.
 
 ### Agent Validation Status
 
@@ -44,18 +45,19 @@ Tried and dropped: Terraform `wait_for_lease` gave no gain (guest boot is the li
 
 ## 🚀 Next Session Priorities
 
-1. `destroy-vm.sh`: regenerated inventory loses its `[vms]` header when VMs remain
-2. Repair the four suites that fail on master: the three above and `test_precommit_secrets.sh`
+1. Review the `fix/report-playbook-failures` PR. A failed playbook currently reports
+   success. With the fix, a new VM whose first run fails is destroyed unless
+   `--keep-on-failure` is set
 
 ## 📝 Startup Prompt for Next Session
 
 ```text
 Read CLAUDE.md to understand our workflow, then continue from the provisioning speed and safety work (complete, PRs #134, #135, #136).
 
-**Immediate priority**: Keep the [vms] header when destroy-vm.sh regenerates the inventory
+**Immediate priority**: Review and merge the fix/report-playbook-failures PR
 **Context**: Provisioning takes about 5 minutes, and failed re-runs no longer destroy existing VMs
-**Reference docs**: SESSION_HANDOVER.md, destroy-vm.sh, tests/test_inventory_cleanup.sh
-**Ready state**: Clean working tree, four suites already failing on master
+**Reference docs**: SESSION_HANDOVER.md, tests/test_playbook_failure_status.sh
+**Ready state**: Clean working tree, all suites passing
 
-**Expected scope**: Header fix done test-first, then the failing suites
+**Expected scope**: Decide whether failed new VMs should be destroyed by default
 ```
