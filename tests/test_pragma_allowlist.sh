@@ -39,7 +39,7 @@ validate_install_sh_safe() {
     for pattern in "${dangerous_patterns[@]}"; do
         while IFS= read -r matched_line; do
             # Issue #103: Check for pragma allowlist comment
-            if echo "$matched_line" | grep -qE '#[[:space:]]*pragma:[[:space:]]*allowlist[[:space:]]+[A-Za-z0-9_-]+'; then
+            if grep -qE '#[[:space:]]*pragma:[[:space:]]*allowlist[[:space:]]+[A-Za-z0-9_-]+' <<< "$matched_line"; then
                 continue # Pragma allows this pattern
             fi
             return 1 # Pattern found without pragma

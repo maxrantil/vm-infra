@@ -42,7 +42,7 @@ test_playbook_registers_package_result() {
     test_start "Playbook registers package installation result"
 
     # Check if "Install core packages" task has register directive
-    if grep -A 50 "name: Install core packages" "$PLAYBOOK_PATH" | grep -q "register:.*package"; then
+    if grep -q "register:.*package" <<< "$(grep -A 50 "name: Install core packages" "$PLAYBOOK_PATH")"; then
         pass "Package installation task has register directive"
     else
         fail "Package installation should register result" "register: package_install_result or similar" "no register directive found"
@@ -54,7 +54,7 @@ test_playbook_registers_dotfiles_result() {
     test_start "Playbook registers dotfiles clone result"
 
     # Check if "Clone dotfiles repository" task has register directive
-    if grep -A 10 "name: Clone dotfiles repository" "$PLAYBOOK_PATH" | grep -q "register:.*dotfiles"; then
+    if grep -q "register:.*dotfiles" <<< "$(grep -A 10 "name: Clone dotfiles repository" "$PLAYBOOK_PATH")"; then
         pass "Dotfiles clone task has register directive"
     else
         fail "Dotfiles clone should register result" "register: dotfiles_clone_result or similar" "no register directive found"
@@ -67,7 +67,7 @@ test_rescue_uses_package_result() {
 
     # Check if rescue block conditionals use registered result
     # Look for when: package_install_result or similar in rescue block
-    if sed -n '/rescue:/,/always:/p' "$PLAYBOOK_PATH" | grep -q "when:.*package.*result"; then
+    if grep -q "when:.*package.*result" <<< "$(sed -n '/rescue:/,/always:/p' "$PLAYBOOK_PATH")"; then
         pass "Rescue block uses package installation result"
     else
         fail "Rescue should check package result" "when: package_install_result is failed" "uses undefined variable or no check"
@@ -79,7 +79,7 @@ test_rescue_uses_dotfiles_result() {
     test_start "Rescue block checks dotfiles clone result"
 
     # Check if rescue block conditionals use registered result
-    if sed -n '/rescue:/,/always:/p' "$PLAYBOOK_PATH" | grep -q "when:.*dotfiles.*result"; then
+    if grep -q "when:.*dotfiles.*result" <<< "$(sed -n '/rescue:/,/always:/p' "$PLAYBOOK_PATH")"; then
         pass "Rescue block uses dotfiles clone result"
     else
         fail "Rescue should check dotfiles result" "when: dotfiles_clone_result is defined" "uses undefined variable or no check"
@@ -97,20 +97,20 @@ test_rescue_conditional_is_functional() {
     local issues_found=0
 
     # Anti-pattern 1: Using undefined variables like failed_packages
-    if echo "$rescue_section" | grep -q "failed_packages.*default"; then
+    if grep -q "failed_packages.*default" <<< "$rescue_section"; then
         echo -e "  ${RED}Issue: Uses undefined 'failed_packages' variable${NC}"
         ((++issues_found))
     fi
 
     # Anti-pattern 2: Using undefined dotfiles_cloned
-    if echo "$rescue_section" | grep -q "dotfiles_cloned.*default.*false"; then
+    if grep -q "dotfiles_cloned.*default.*false" <<< "$rescue_section"; then
         echo -e "  ${RED}Issue: Uses undefined 'dotfiles_cloned' variable${NC}"
         ((++issues_found))
     fi
 
     # Anti-pattern 3: when: condition on undefined variable
-    if echo "$rescue_section" | grep "when:" | grep -qE "(failed_packages|dotfiles_cloned)"; then
-        if ! echo "$rescue_section" | grep -q "register:"; then
+    if grep -qE "(failed_packages|dotfiles_cloned)" <<< "$(echo "$rescue_section" | grep "when:")"; then
+        if ! grep -q "register:" <<< "$rescue_section"; then
             echo -e "  ${RED}Issue: Conditionals use variables never registered${NC}"
             ((++issues_found))
         fi
@@ -137,11 +137,11 @@ test_state_tracking_enables_cleanup() {
     local rescue_uses_results=false
 
     # Check main tasks have register
-    if grep -A 50 "name: Install core packages" "$PLAYBOOK_PATH" | grep -q "register:"; then
+    if grep -q "register:" <<< "$(grep -A 50 "name: Install core packages" "$PLAYBOOK_PATH")"; then
         has_package_register=true
     fi
 
-    if grep -A 10 "name: Clone dotfiles repository" "$PLAYBOOK_PATH" | grep -q "register:"; then
+    if grep -q "register:" <<< "$(grep -A 10 "name: Clone dotfiles repository" "$PLAYBOOK_PATH")"; then
         has_dotfiles_register=true
     fi
 
@@ -149,7 +149,7 @@ test_state_tracking_enables_cleanup() {
     local rescue_section
     rescue_section=$(sed -n '/rescue:/,/always:/p' "$PLAYBOOK_PATH")
 
-    if echo "$rescue_section" | grep "when:" | grep -qE "(.*_result|.*_install|.*_clone)"; then
+    if grep -qE "(.*_result|.*_install|.*_clone)" <<< "$(echo "$rescue_section" | grep "when:")"; then
         rescue_uses_results=true
     fi
 

@@ -61,7 +61,7 @@ test_no_ssh_key_copy() {
     cache_dry_run_output
 
     # Negative assertion: Should NOT mention host key copying
-    if echo "$DRY_RUN_OUTPUT" | grep -qi "copy.*host.*ssh.*key\|copying.*id_ed25519\|src:.*~/.ssh/id_"; then
+    if grep -qi "copy.*host.*ssh.*key\|copying.*id_ed25519\|src:.*~/.ssh/id_" <<< "$DRY_RUN_OUTPUT"; then
         fail "Dry-run output mentions host SSH key copying (SECURITY VULNERABILITY)"
         return 1
     fi
@@ -145,7 +145,7 @@ test_deploy_key_permissions() {
 
     # IMPLEMENTATION VERIFICATION: More robust check for mode 0600 near ssh_key_path
     # Avoids brittleness of exact line count (-A 5)
-    if ! grep -B 2 -A 2 "mode.*'0600'" "$PLAYBOOK_PATH" | grep -q "path.*ssh_key_path"; then
+    if ! grep -q "path.*ssh_key_path" <<< "$(grep -B 2 -A 2 "mode.*'0600'" "$PLAYBOOK_PATH")"; then
         fail "Deploy key permissions not set to 0600 or not associated with ssh_key_path"
         return 1
     fi
