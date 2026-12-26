@@ -1,7 +1,7 @@
 # Session Handoff: Faster VM Provisioning
 
 **Date**: 2026-12-26
-**PRs**: #134 (faster provisioning) and the `fix/keep-existing-vm-on-failure` PR, both drafts
+**PRs** (all drafts): #136 (ShellCheck), #135 (keep existing VMs on failure), #134 (faster provisioning)
 **Branch**: `perf/faster-provisioning`
 
 ## ✅ Completed Work
@@ -42,20 +42,20 @@ Tried and dropped: Terraform `wait_for_lease` gave no gain (guest boot is the li
 
 ## 🚀 Next Session Priorities
 
-1. Review and merge both draft PRs. They touch different files and merge in any order
-2. Clear the 66 ShellCheck warnings in older test files that fail CI on every PR
+1. Merge #136 first, then update #134 and #135 so their ShellCheck runs pass
+2. Review and merge #135 and #134, in either order
 3. `destroy-vm.sh`: regenerated inventory loses its `[vms]` header when VMs remain
-4. Repair the three suites that fail on master
+4. Repair the suites that fail on master: the three above and `test_precommit_secrets.sh`
 
 ## 📝 Startup Prompt for Next Session
 
 ```text
 Read CLAUDE.md to understand our workflow, then continue from the provisioning speed work (complete on perf/faster-provisioning).
 
-**Immediate priority**: Merge PR #134 and the fix/keep-existing-vm-on-failure PR, then clear old ShellCheck warnings
+**Immediate priority**: Merge PR #136, then #135 and #134, then fix the [vms] header in destroy-vm.sh
 **Context**: Provisioning takes about 5 minutes, and failed re-runs no longer destroy existing VMs
-**Reference docs**: SESSION_HANDOVER.md, both PR descriptions
-**Ready state**: Clean working tree, three suites already failing on master
+**Reference docs**: SESSION_HANDOVER.md, the three PR descriptions
+**Ready state**: Clean working tree, four suites already failing on master
 
-**Expected scope**: CI green again, with the grep pipe pattern fixed across tests/
+**Expected scope**: All three PRs merged, header fix done test-first
 ```
