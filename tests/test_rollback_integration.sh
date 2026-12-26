@@ -716,7 +716,7 @@ test_rescue_idempotent() {
     fi
 
     # Verify VM still accessible after both runs
-    if ! ssh -i "$HOME/.ssh/vm_key" -o StrictHostKeyChecking=no "mr@$vm_ip" "echo 'VM accessible'" 2> /dev/null | grep -q "VM accessible"; then
+    if ! grep -q "VM accessible" <<< "$(ssh -i "$HOME/.ssh/vm_key" -o StrictHostKeyChecking=no "mr@$vm_ip" "echo 'VM accessible'" 2> /dev/null)"; then
         fail "VM not accessible after idempotency test" "SSH working" "SSH failed"
         rm -f "$ansible_output1" "$ansible_output2"
         return
@@ -771,7 +771,7 @@ test_rescue_preserves_vm_usability() {
 
     # Test 1: Verify VM remains SSH-accessible
     echo -e "${BLUE}  Verifying SSH accessibility after rescue...${NC}"
-    if ! ssh -i "$HOME/.ssh/vm_key" -o StrictHostKeyChecking=no "mr@$vm_ip" "echo 'SSH test successful'" 2> /dev/null | grep -q "SSH test successful"; then
+    if ! grep -q "SSH test successful" <<< "$(ssh -i "$HOME/.ssh/vm_key" -o StrictHostKeyChecking=no "mr@$vm_ip" "echo 'SSH test successful'" 2> /dev/null)"; then
         fail "VM not SSH-accessible after rescue" "SSH working" "SSH failed"
         rm -f "$ansible_output"
         return
@@ -779,7 +779,7 @@ test_rescue_preserves_vm_usability() {
 
     # Test 2: Verify core packages still installed (from block: section before failure)
     echo -e "${BLUE}  Verifying core packages still installed...${NC}"
-    if ! ssh -i "$HOME/.ssh/vm_key" -o StrictHostKeyChecking=no "mr@$vm_ip" "which git && which zsh && which nvim" 2> /dev/null | grep -q "/usr/bin"; then
+    if ! grep -q "/usr/bin" <<< "$(ssh -i "$HOME/.ssh/vm_key" -o StrictHostKeyChecking=no "mr@$vm_ip" "which git && which zsh && which nvim" 2> /dev/null)"; then
         fail "Core packages not installed after rescue" "git/zsh/nvim present" "Packages missing"
         rm -f "$ansible_output"
         return
@@ -787,7 +787,7 @@ test_rescue_preserves_vm_usability() {
 
     # Test 3: Verify user shell is zsh (from block: section before failure)
     echo -e "${BLUE}  Verifying user shell configuration...${NC}"
-    if ! ssh -i "$HOME/.ssh/vm_key" -o StrictHostKeyChecking=no "mr@$vm_ip" "grep '^mr:' /etc/passwd" 2> /dev/null | grep -q "/usr/bin/zsh"; then
+    if ! grep -q "/usr/bin/zsh" <<< "$(ssh -i "$HOME/.ssh/vm_key" -o StrictHostKeyChecking=no "mr@$vm_ip" "grep '^mr:' /etc/passwd" 2> /dev/null)"; then
         fail "User shell not configured after rescue" "mr using zsh" "Shell not zsh"
         rm -f "$ansible_output"
         return
@@ -795,7 +795,7 @@ test_rescue_preserves_vm_usability() {
 
     # Test 4: Verify VM can execute commands normally
     echo -e "${BLUE}  Verifying VM can execute commands...${NC}"
-    if ! ssh -i "$HOME/.ssh/vm_key" -o StrictHostKeyChecking=no "mr@$vm_ip" "ls /home/mr && whoami && hostname" 2> /dev/null | grep -q "mr"; then
+    if ! grep -q "mr" <<< "$(ssh -i "$HOME/.ssh/vm_key" -o StrictHostKeyChecking=no "mr@$vm_ip" "ls /home/mr && whoami && hostname" 2> /dev/null)"; then
         fail "VM cannot execute commands after rescue" "Commands working" "Commands failed"
         rm -f "$ansible_output"
         return

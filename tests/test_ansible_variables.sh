@@ -137,7 +137,7 @@ test_copy_tasks_use_variables() {
     local priv_key_line
     priv_key_line=$(grep -A5 "Copy GitHub SSH private key" "$PLAYBOOK_PATH" | grep "dest:")
 
-    if echo "$priv_key_line" | grep -q "ssh_key_path"; then
+    if grep -q "ssh_key_path" <<< "$priv_key_line"; then
         : # variable found
     else
         fail "Private key copy should use ssh_key_path variable" \
@@ -150,7 +150,7 @@ test_copy_tasks_use_variables() {
     local pub_key_line
     pub_key_line=$(grep -A5 "Copy GitHub SSH public key" "$PLAYBOOK_PATH" | grep "dest:")
 
-    if echo "$pub_key_line" | grep -q "ssh_pub_key_path"; then
+    if grep -q "ssh_pub_key_path" <<< "$pub_key_line"; then
         : # variable found
     else
         fail "Public key copy should use ssh_pub_key_path variable" \
@@ -170,7 +170,7 @@ test_git_clone_uses_variables() {
     clone_section=$(grep -A5 "Clone dotfiles repository" "$PLAYBOOK_PATH")
 
     # Check repo uses variable
-    if echo "$clone_section" | grep "repo:" | grep -q "dotfiles_repo"; then
+    if grep -q "dotfiles_repo" <<< "$(echo "$clone_section" | grep "repo:")"; then
         : # variable found
     else
         fail "Git clone should use dotfiles_repo variable" \
@@ -180,7 +180,7 @@ test_git_clone_uses_variables() {
     fi
 
     # Check dest uses variable
-    if echo "$clone_section" | grep "dest:" | grep -q "dotfiles_dir"; then
+    if grep -q "dotfiles_dir" <<< "$(echo "$clone_section" | grep "dest:")"; then
         : # variable found
     else
         fail "Git clone should use dotfiles_dir variable" \
