@@ -93,7 +93,7 @@ SKIP_WHITELIST_CHECK=1 ./provision-vm.sh work-vm-4 developer 4096 2 --test-dotfi
 SKIP_WHITELIST_CHECK=1 ./provision-vm.sh work-vm-5 developer 4096 2 --test-dotfiles /home/mqx/workspace/dotfiles
 ```
 
-**Note**: Deploy key prompt is automatically skipped when using `--test-dotfiles` (smart detection).
+**Note**: `--test-dotfiles` copies dotfiles from your machine, so it needs no GitHub access.
 
 ### Resource Allocation
 
@@ -341,7 +341,7 @@ cd repo
 
 **Don't**:
 
-- Share SSH keys between VMs (use VM-specific deploy keys)
+- Copy personal SSH keys to VMs (they get the dedicated dotfiles deploy key)
 - Mount shared filesystems across VMs
 - Run services that bind to host network
 
@@ -710,7 +710,7 @@ chmod +x provision-work-vms.sh
 - ✅ SSH via VM-specific IPs or SSH config aliases
 - ✅ Destroy and recreate VMs freely (others unaffected)
 - ✅ Monitor resources (disk, RAM, CPU) regularly
-- ✅ Use `--test-dotfiles` for streamlined provisioning (auto-skips deploy key prompt)
+- ✅ Use `--test-dotfiles` for streamlined provisioning
 
 **Next Steps**:
 
