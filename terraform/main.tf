@@ -71,14 +71,22 @@ variable "dotfiles_local_path" {
 }
 
 # VM disk (based on external permanent base image)
-# Base image: /var/lib/libvirt/images/ubuntu-24.04-base.qcow2
-# Download once with: curl -L https://cloud-images.ubuntu.com/releases/24.04/release/ubuntu-24.04-server-cloudimg-amd64.img -o /var/lib/libvirt/images/ubuntu-24.04-base.qcow2
+# Base image: /var/lib/libvirt/images/ubuntu-22.04-base-20261213.qcow2
+# Source: https://cloud-images.ubuntu.com/releases/jammy/release-20261213/ubuntu-22.04-server-cloudimg-amd64.img
+# To update: add a newer image under its own dated name and change base_volume_name.
+# NEVER delete or overwrite a base image that existing VM disks still use.
 resource "libvirt_volume" "vm_disk" {
   name             = "${var.vm_name}.qcow2"
   base_volume_pool = "default"
-  base_volume_name = "ubuntu-22.04-base.qcow2"
+  base_volume_name = "ubuntu-22.04-base-20261213.qcow2"
   pool             = "default"
   size             = var.disk_size
+
+  # A new base image applies to new VMs only. Without this, re-provisioning an
+  # existing VM would replace its disk and lose its data.
+  lifecycle {
+    ignore_changes = [base_volume_name]
+  }
 }
 
 # Read SSH public key

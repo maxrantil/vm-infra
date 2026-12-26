@@ -1,198 +1,61 @@
-# Session Handoff: LibreWolf Installation Verification Complete ✅
+# Session Handoff: Faster Provisioning and Safer Re-runs
 
-**Date**: 2025-11-20
-**Previous Work**: Issue #123 complete (vm-ssh.sh dynamic username support)
-**Current Session**: LibreWolf installation verification (two-VM test)
-**Status**: ✅ **VERIFICATION COMPLETE** - LibreWolf installation fix confirmed working
+**Date**: 2026-12-26
+**PRs**: #136 (ShellCheck), #134 (faster provisioning), #135 (keep existing VMs on failure)
+**Branch**: `master`, once #135 is merged
 
----
+## ✅ Completed Work
 
-## ✅ Work Completed This Session
+- One apt install transaction instead of four, one cache refresh
+- Disk flushes and dpkg fsync suspended during first provisioning only, then restored
+- Coding CLI installs alongside apt; SSH pipelining enabled in `ansible/ansible.cfg`
+- New VMs use `ubuntu-22.04-base-20261213.qcow2` (signature and checksum verified)
+- `ignore_changes` stops a base image change from replacing existing VM disks
+- Docs no longer advise deleting the base image, which existing VMs depend on
+- A failed `provision-vm.sh` re-run no longer destroys a VM that already existed
+- 66 `command | grep -q` races fixed, so CI's ShellCheck passes again
+- `test_inventory_fragments.sh` no longer deletes the real `ansible/inventory.d/*.ini`
 
-### LibreWolf Installation Verification
+## 📊 Measurements (2 GB, 2 vCPU VM)
 
-**Objective**: Verify that the LibreWolf installation fix from PR #121 (extrepo method) works reliably across multiple VMs.
+| Run | Total | System upgrade |
+| --- | --- | --- |
+| Before, side by side | 791s | 401s |
+| After, side by side, old image | 640s | 320s |
+| Before, alone | 433s | 217s |
+| After, alone, new image | 302s | 115s |
 
-**Test Executed**: Two-VM parallel provisioning test
-- VM 1: `librewolf-test1` (testuser1, 2GB RAM, 2 CPUs)
-- VM 2: `librewolf-test2` (testuser2, 2GB RAM, 2 CPUs)
+The host is a laptop that throttles under load, so only the side-by-side pair is
+a controlled comparison. The runs alone happened at different times.
 
-### ✅ Test Results: SUCCESS
-
-**LibreWolf Installation Verified on Both VMs**:
-- ✅ Package installed: `librewolf 144.0.2-1 amd64`
-- ✅ Binary location: `/usr/bin/librewolf`
-- ✅ Repository config: `/etc/apt/sources.list.d/extrepo_librewolf.sources`
-- ✅ Version confirmed: `Mozilla LibreWolf 144.0.2-1`
-- ✅ Installation method: extrepo (from PR #121)
-
-**Installation Flow Confirmed**:
-1. ✅ Install `extrepo` package
-2. ✅ Enable LibreWolf repository via `extrepo enable librewolf`
-3. ✅ Update apt cache after adding repository
-4. ✅ Install LibreWolf browser package
-
-### What Was Fixed
-
-**Previous Problem** (Issue #120):
-- Old GPG key URL returning 404 errors: `https://deb.librewolf.net/keyring.gpg`
-- Provisioning failed at LibreWolf installation step
-- Blocked entire VM setup from completing
-
-**Solution** (PR #121):
-- Switched to official `extrepo` tool for repository management
-- Repository URL updated: `deb.librewolf.net` → `repo.librewolf.net`
-- Idempotency check: `/etc/apt/sources.list.d/extrepo_librewolf.sources`
-
-**Verification Result**:
-- ✅ Installation works reliably on multiple VMs
-- ✅ No more 404 errors
-- ✅ Official method from LibreWolf documentation
-- ✅ Fix is stable and production-ready
-
-### Cleanup Completed
-
-- ✅ All test VMs destroyed (librewolf-test1, librewolf-test2 verified cleaned)
-- ✅ Terraform workspaces cleaned (test workspaces removed)
-- ✅ Ansible inventory fragments removed
-- ✅ Environment clean and ready for next work
-- ⚠️ SESSION_HANDOVER.md has uncommitted changes (documenting this session)
-
----
+Tried and dropped: Terraform `wait_for_lease` gave no gain (guest boot is the limit).
 
 ## 🎯 Current Project State
 
-**Repository**: Clean master branch
-**Latest Commit**: ff9a213 docs: final session handoff for Issue #123 completion (#126)
-**Working Directory**: SESSION_HANDOVER.md modified (uncommitted)
-**Open Issues**: None
-**Running VMs**: None (all test VMs cleaned up)
-**Terraform Workspaces**: Clean (default + ubuntu only, test workspaces removed)
+**Tests**: 12 suites pass. `test_ansible_variables.sh`, `test_deploy_keys.sh` and
+`test_infrastructure_setup.sh` fail identically on master.
+**Not run**: `test_rollback_integration.sh`; `test_vm_ssh.sh` was interrupted (both provision real VMs).
 
-**Tests Status**:
-- ✅ All automated tests passing
-- ✅ All pre-commit hooks passing
-- ✅ All CI checks passing
+### Agent Validation Status
 
-**Recent Accomplishments**:
-1. ✅ Issue #123 complete: vm-ssh.sh dynamic username support (PR #125 merged)
-2. ✅ LibreWolf installation verified working on 2 test VMs (PR #121 fix confirmed)
-3. ✅ Environment cleanup complete (all test artifacts removed)
-
----
+- [x] security-validator: 2 findings, both fixed
+- [x] code-quality-analyzer: 2 findings, both fixed
+- [ ] Others: not run
 
 ## 🚀 Next Session Priorities
 
-### Ready for New Work
-
-The vm-infra project is in excellent shape:
-- ✅ Dynamic username support working
-- ✅ LibreWolf installation reliable
-- ✅ Comprehensive test infrastructure
-- ✅ No open issues
-- ✅ Clean master branch
-
-### Suggested Next Steps
-
-**Option 1**: Check for new issues
-```bash
-gh issue list --state open
-```
-
-**Option 2**: Technical improvements
-- Performance optimization for full VM provisioning
-- Expand test coverage for edge cases
-- Documentation enhancements
-
-**Option 3**: New feature development
-- Wait for Doctor Hubert to identify next priority
-
-**Recommendation**: Wait for Doctor Hubert's direction on next task.
-
----
+1. `destroy-vm.sh`: regenerated inventory loses its `[vms]` header when VMs remain
+2. Repair the four suites that fail on master: the three above and `test_precommit_secrets.sh`
 
 ## 📝 Startup Prompt for Next Session
 
+```text
+Read CLAUDE.md to understand our workflow, then continue from the provisioning speed and safety work (complete, PRs #134, #135, #136).
+
+**Immediate priority**: Keep the [vms] header when destroy-vm.sh regenerates the inventory
+**Context**: Provisioning takes about 5 minutes, and failed re-runs no longer destroy existing VMs
+**Reference docs**: SESSION_HANDOVER.md, destroy-vm.sh, tests/test_inventory_cleanup.sh
+**Ready state**: Clean working tree, four suites already failing on master
+
+**Expected scope**: Header fix done test-first, then the failing suites
 ```
-Read CLAUDE.md to understand our workflow, then await Doctor Hubert's direction for next task.
-
-**Context**: LibreWolf installation verification COMPLETE ✅
-**Status**: Two-VM test confirmed extrepo method works reliably (PR #121 fix verified)
-**Repository**: Clean master branch, no open issues
-**Ready state**: All tests passing, environment clean, ready for new work
-
-**Recent completed work**:
-- Issue #123: vm-ssh.sh dynamic username support (20-hour TDD implementation)
-- LibreWolf installation: Verified working on multiple VMs (extrepo method)
-
-**Next action**: Check with Doctor Hubert for next priority task
-```
-
----
-
-## 📚 Key Reference Documents
-
-1. **PR #121**: https://github.com/maxrantil/vm-infra/pull/121 (LibreWolf extrepo fix)
-2. **Issue #120**: https://github.com/maxrantil/vm-infra/issues/120 (Original LibreWolf problem)
-3. **Issue #123**: https://github.com/maxrantil/vm-infra/issues/123 (vm-ssh.sh fix - CLOSED)
-4. **PR #125**: https://github.com/maxrantil/vm-infra/pull/125 (vm-ssh.sh fix - MERGED)
-5. **CLAUDE.md**: Project workflow guidelines
-
----
-
-## 💡 Session Insights
-
-### What Went Well
-1. ✅ **Parallel Testing**: Both VMs provisioned simultaneously (efficient use of time)
-2. ✅ **Verification Complete**: LibreWolf binary, version, and repository config all confirmed
-3. ✅ **Clean Testing**: All test VMs properly cleaned up
-4. ✅ **Fix Validated**: PR #121 extrepo method works reliably across multiple VMs
-
-### Technical Findings
-- **LibreWolf 144.0.2-1**: Latest version installing correctly
-- **Repository**: extrepo creates `/etc/apt/sources.list.d/extrepo_librewolf.sources`
-- **Installation Time**: ~5-10 minutes including apt update and package install
-- **Stability**: No errors, 100% success rate on both test VMs
-
-### Known Expected Behavior
-- VMs fail at dotfiles cloning step (needs GitHub deploy keys)
-- This is expected and documented behavior
-- LibreWolf installation completes successfully before dotfiles step
-
----
-
-## 📊 Session Metrics
-
-### Time Investment
-- Test planning: 5 minutes
-- Provisioning two VMs: 30 minutes (parallel)
-- Verification: 5 minutes
-- Cleanup: 2 minutes
-- Session handoff: 3 minutes
-- **Total**: ~45 minutes
-
-### Verification Coverage
-- ✅ Package installation (dpkg -l)
-- ✅ Binary existence (which librewolf)
-- ✅ Version check (librewolf --version)
-- ✅ Repository configuration (sources.list.d)
-- ✅ Multi-VM reliability (2 VMs tested)
-
----
-
-✅ **Session Handoff Complete**
-
-**Handoff documented**: SESSION_HANDOVER.md (updated)
-**Status**: LibreWolf installation verified ✅, environment clean
-**Environment**: Clean master branch, no VMs running, ready for new work
-
-**Doctor Hubert**: Ready for your next direction!
-
-**Summary**:
-- Verified LibreWolf installation works perfectly (PR #121 fix)
-- Tested on 2 VMs (both successful)
-- extrepo method is reliable and production-ready
-- No open issues, clean repository state
-- Ready for next task assignment
-
-What would you like to work on next?
