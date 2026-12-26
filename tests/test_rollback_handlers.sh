@@ -76,8 +76,8 @@ test_rescue_has_package_cleanup() {
     rescue_section=$(sed -n '/^      rescue:/,/^      [a-z]/p' "$PLAYBOOK_PATH" | head -n -1)
 
     # Check for package removal task
-    if echo "$rescue_section" | grep -q "Remove partially installed packages" ||
-        echo "$rescue_section" | grep -q "Rollback - Remove"; then
+    if grep -q "Remove partially installed packages" <<< "$rescue_section" ||
+        grep -q "Rollback - Remove" <<< "$rescue_section"; then
         : # cleanup task found
     else
         fail "Rescue should have package cleanup task" \
@@ -98,8 +98,8 @@ test_rescue_has_dotfiles_cleanup() {
     rescue_section=$(sed -n '/^      rescue:/,/^      [a-z]/p' "$PLAYBOOK_PATH" | head -n -1)
 
     # Check for dotfiles removal task
-    if echo "$rescue_section" | grep -q "Remove dotfiles" ||
-        echo "$rescue_section" | grep -q "dotfiles_dir"; then
+    if grep -q "Remove dotfiles" <<< "$rescue_section" ||
+        grep -q "dotfiles_dir" <<< "$rescue_section"; then
         : # dotfiles cleanup task found
     else
         fail "Rescue should have dotfiles cleanup task" \
@@ -120,8 +120,8 @@ test_rescue_has_recovery_guidance() {
     rescue_section=$(sed -n '/^      rescue:/,/^      [a-z]/p' "$PLAYBOOK_PATH" | head -n -1)
 
     # Check for debug message or recovery instructions
-    if echo "$rescue_section" | grep -q "debug:" &&
-        echo "$rescue_section" | grep -q "destroy\|re-run\|fix"; then
+    if grep -q "debug:" <<< "$rescue_section" &&
+        grep -q "destroy\|re-run\|fix" <<< "$rescue_section"; then
         : # recovery guidance found
     else
         fail "Rescue should provide recovery guidance" \
@@ -157,8 +157,8 @@ test_always_logs_result() {
     always_section=$(sed -n '/^      always:/,/^  [a-z]/p' "$PLAYBOOK_PATH" | head -n -1)
 
     # Check for logging task
-    if echo "$always_section" | grep -q "Log provisioning" ||
-        echo "$always_section" | grep -q "provisioning.log"; then
+    if grep -q "Log provisioning" <<< "$always_section" ||
+        grep -q "provisioning.log" <<< "$always_section"; then
         : # logging task found
     else
         fail "Always block should log provisioning result" \

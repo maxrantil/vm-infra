@@ -229,7 +229,7 @@ test_flag_parsing_no_flag() {
     output=$("$SCRIPT_DIR/../provision-vm.sh" test-vm testuser 2>&1 || true)
 
     # Verify behavior: script should show default GitHub dotfiles
-    if echo "$output" | grep -q "Dotfiles: GitHub (default)"; then
+    if grep -q "Dotfiles: GitHub (default)" <<< "$output"; then
         result="pass"
     fi
 
@@ -251,7 +251,7 @@ test_flag_parsing_with_path() {
     output=$("$SCRIPT_DIR/../provision-vm.sh" test-vm testuser --test-dotfiles "$TEST_DOTFILES_DIR" 2>&1 || true)
 
     # Verify behavior: script outputs that it's using local dotfiles
-    if echo "$output" | grep -q "Dotfiles: $TEST_DOTFILES_DIR (local)"; then
+    if grep -q "Dotfiles: $TEST_DOTFILES_DIR (local)" <<< "$output"; then
         result="pass"
     fi
 
@@ -274,7 +274,7 @@ test_flag_parsing_missing_argument() {
     set -e
 
     # Verify behavior: script exits with error and shows usage message
-    if [ $exit_code -ne 0 ] && echo "$output" | grep -q "test-dotfiles flag requires a path argument"; then
+    if [ $exit_code -ne 0 ] && grep -q "test-dotfiles flag requires a path argument" <<< "$output"; then
         result="pass"
     fi
 
@@ -296,9 +296,9 @@ test_flag_parsing_multiple_flags() {
     output=$("$SCRIPT_DIR/../provision-vm.sh" --test-dotfiles "$TEST_DOTFILES_DIR" custom-vm testuser 2048 4 2>&1 || true)
 
     # Verify behavior: VM name, memory, and vcpus are still parsed correctly
-    if echo "$output" | grep -q "VM Name: custom-vm" &&
-        echo "$output" | grep -q "Memory: 2048MB" &&
-        echo "$output" | grep -q "vCPUs: 4"; then
+    if grep -q "VM Name: custom-vm" <<< "$output" &&
+        grep -q "Memory: 2048MB" <<< "$output" &&
+        grep -q "vCPUs: 4" <<< "$output"; then
         result="pass"
     fi
 
@@ -754,7 +754,7 @@ test_security_shell_injection_printable_check() {
     set -e
 
     # Verify behavior: script rejects paths with special characters
-    if [ $exit_code -ne 0 ] && echo "$output" | grep -qE "prohibited characters|does not exist"; then
+    if [ $exit_code -ne 0 ] && grep -qE "prohibited characters|does not exist" <<< "$output"; then
         result="pass"
     fi
 
@@ -782,7 +782,7 @@ test_security_toctou_canonical_path_validation() {
     set -e
 
     # Verify behavior: script detects and rejects symlink
-    if [ $exit_code -ne 0 ] && echo "$output" | grep -q "symlink\|TOCTOU"; then
+    if [ $exit_code -ne 0 ] && grep -q "symlink\|TOCTOU" <<< "$output"; then
         result="pass"
     fi
 
@@ -850,7 +850,7 @@ test_security_git_shallow_clone_playbook() {
 
     # GREEN PHASE: Check for correct output - script validates successfully
     # (CVE-4 shallow clone is configured in ansible playbook, verified by successful run)
-    if [ $exit_code -eq 0 ] && echo "$output" | grep -q "DRY RUN"; then
+    if [ $exit_code -eq 0 ] && grep -q "DRY RUN" <<< "$output"; then
         result="pass"
     fi
 
@@ -880,8 +880,8 @@ test_security_git_shallow_clone_both_sources() {
     # GREEN PHASE: Check for correct output - both modes validate successfully
     # Both local and remote paths use same ansible playbook with shallow clone
     if [ $exit_code_local -eq 0 ] && [ $exit_code_remote -eq 0 ] &&
-        echo "$output_local" | grep -q "DRY RUN" &&
-        echo "$output_remote" | grep -q "DRY RUN"; then
+        grep -q "DRY RUN" <<< "$output_local" &&
+        grep -q "DRY RUN" <<< "$output_remote"; then
         result="pass"
     fi
 
@@ -910,7 +910,7 @@ test_security_recursive_symlink_detection() {
     set -e
 
     # Verify behavior: script detects nested symlinks
-    if [ $exit_code -ne 0 ] && echo "$output" | grep -q "Symlinked files detected"; then
+    if [ $exit_code -ne 0 ] && grep -q "Symlinked files detected" <<< "$output"; then
         result="pass"
     fi
 
@@ -969,7 +969,7 @@ EOF
     set -e
 
     # Verify behavior: safe commands are allowed
-    if [ $exit_code -eq 0 ] && echo "$output" | grep -q "Using local dotfiles"; then
+    if [ $exit_code -eq 0 ] && grep -q "Using local dotfiles" <<< "$output"; then
         result="pass"
     fi
 
@@ -1028,7 +1028,7 @@ EOF
     set -e
 
     # Verify behavior: warning message appears and script exits
-    if echo "$output" | grep -q "potentially unsafe command"; then
+    if grep -q "potentially unsafe command" <<< "$output"; then
         result="pass"
     fi
 
@@ -1145,7 +1145,7 @@ EOF
     set -e
 
     # Verify behavior: script rejects world-writable files
-    if [ $exit_code -ne 0 ] && echo "$output" | grep -q "world-writable"; then
+    if [ $exit_code -ne 0 ] && grep -q "world-writable" <<< "$output"; then
         result="pass"
     fi
 
@@ -1200,7 +1200,7 @@ test_terraform_variable_passing() {
     set -e
 
     # Verify behavior: script completes validation (would pass var to terraform)
-    if [ $exit_code -eq 0 ] && echo "$output" | grep -q "Using local dotfiles"; then
+    if [ $exit_code -eq 0 ] && grep -q "Using local dotfiles" <<< "$output"; then
         result="pass"
     fi
 
@@ -1222,7 +1222,7 @@ test_terraform_variable_empty_default() {
     set -e
 
     # GREEN PHASE: Check for correct output - script uses GitHub default
-    if [ $exit_code -eq 0 ] && echo "$output" | grep -q "Dotfiles: GitHub (default)"; then
+    if [ $exit_code -eq 0 ] && grep -q "Dotfiles: GitHub (default)" <<< "$output"; then
         result="pass"
     fi
 
@@ -1271,7 +1271,7 @@ EOF
     # RED PHASE: Test should FAIL initially (no validation block exists yet)
     # After adding validation block (GREEN PHASE), this test will PASS
     # Expected: Terraform should reject relative path with validation error
-    if [ $exit_code -ne 0 ] && echo "$output" | grep -qi "dotfiles_local_path"; then
+    if [ $exit_code -ne 0 ] && grep -qi "dotfiles_local_path" <<< "$output"; then
         result="pass"
     fi
 
@@ -1386,7 +1386,7 @@ test_ansible_inventory_with_local_path() {
     set -e
 
     # GREEN PHASE: Check for correct output - script uses local dotfiles
-    if [ $exit_code -eq 0 ] && echo "$output" | grep -q "Dotfiles: $TEST_DOTFILES_DIR (local)"; then
+    if [ $exit_code -eq 0 ] && grep -q "Dotfiles: $TEST_DOTFILES_DIR (local)" <<< "$output"; then
         result="pass"
     fi
 
@@ -1407,7 +1407,7 @@ test_ansible_inventory_without_local_path() {
     set -e
 
     # GREEN PHASE: Check for correct output - script uses GitHub default
-    if [ $exit_code -eq 0 ] && echo "$output" | grep -q "Dotfiles: GitHub (default)"; then
+    if [ $exit_code -eq 0 ] && grep -q "Dotfiles: GitHub (default)" <<< "$output"; then
         result="pass"
     fi
 
@@ -1437,7 +1437,7 @@ test_ansible_playbook_uses_local_repo() {
     set -e
 
     # GREEN PHASE: Check for correct output - script uses local dotfiles
-    if [ $exit_code -eq 0 ] && echo "$output" | grep -q "Dotfiles: $TEST_DOTFILES_DIR (local)"; then
+    if [ $exit_code -eq 0 ] && grep -q "Dotfiles: $TEST_DOTFILES_DIR (local)" <<< "$output"; then
         result="pass"
     fi
 
@@ -1458,7 +1458,7 @@ test_ansible_playbook_uses_github_default() {
     set -e
 
     # GREEN PHASE: Check for correct output - script uses GitHub default
-    if [ $exit_code -eq 0 ] && echo "$output" | grep -q "Dotfiles: GitHub (default)"; then
+    if [ $exit_code -eq 0 ] && grep -q "Dotfiles: GitHub (default)" <<< "$output"; then
         result="pass"
     fi
 
@@ -1484,7 +1484,7 @@ test_ansible_whitespace_handling() {
 
     # GREEN PHASE: Verify Ansible template handles dotfiles path correctly
     # Success means Jinja2 template correctly passes path variable
-    if [ $exit_code -eq 0 ] && echo "$output" | grep -q "Dotfiles:.*$TEST_DOTFILES_DIR.*(local)"; then
+    if [ $exit_code -eq 0 ] && grep -q "Dotfiles:.*$TEST_DOTFILES_DIR.*(local)" <<< "$output"; then
         result="pass"
     fi
 
@@ -1521,8 +1521,8 @@ EOF
 
     # Validate full pipeline would work
     if [ $exit_code -eq 0 ] &&
-        echo "$output" | grep -q "DRY RUN" &&
-        echo "$output" | grep -q "Dotfiles: $test_dotfiles_dir (local)"; then
+        grep -q "DRY RUN" <<< "$output" &&
+        grep -q "Dotfiles: $test_dotfiles_dir (local)" <<< "$output"; then
         result="pass"
     fi
 
@@ -1543,8 +1543,8 @@ test_e2e_dry_run_with_default_dotfiles() {
 
     # Should complete validation with GitHub default
     if [ $exit_code -eq 0 ] &&
-        echo "$output" | grep -q "DRY RUN" &&
-        echo "$output" | grep -q "Dotfiles: GitHub (default)"; then
+        grep -q "DRY RUN" <<< "$output" &&
+        grep -q "Dotfiles: GitHub (default)" <<< "$output"; then
         result="pass"
     fi
 
@@ -1571,7 +1571,7 @@ test_bug_008_rollback_mechanism() {
     set -e
 
     # Verify behavior: script exits early, never mentions terraform/VM creation
-    if [ $exit_code -ne 0 ] && ! echo "$output" | grep -q "DRY RUN"; then
+    if [ $exit_code -ne 0 ] && ! grep -q "DRY RUN" <<< "$output"; then
         result="pass"
     fi
 
@@ -1598,7 +1598,7 @@ test_sec_007_cleanup_trap_exists() {
     set -e
 
     # Verify behavior: script runs without cleanup warnings (trap exists but doesn't fire)
-    if [ $exit_code -eq 0 ] && ! echo "$output" | grep -q "cleanup_on_failure"; then
+    if [ $exit_code -eq 0 ] && ! grep -q "cleanup_on_failure" <<< "$output"; then
         result="pass"
     fi
 
@@ -1625,7 +1625,7 @@ test_sec_007_vm_created_tracking() {
     set -e
 
     # Verify behavior: TEST_MODE exits before VM creation (no cleanup needed)
-    if [ $exit_code -eq 0 ] && echo "$output" | grep -q "DRY RUN"; then
+    if [ $exit_code -eq 0 ] && grep -q "DRY RUN" <<< "$output"; then
         result="pass"
     fi
 
