@@ -13,7 +13,7 @@ FAILED=0
 for suite in test_inventory_fragments test_inventory_cleanup test_inventory_merge test_backward_compatibility; do
     root="$SANDBOX/$suite"
     mkdir -p "$root/ansible/inventory.d"
-    cp -r "$PROJECT_ROOT/tests" "$root/"
+    cp -R "$PROJECT_ROOT/tests" "$root/"
     mkdir -p "$root/terraform"
     cp "$PROJECT_ROOT"/terraform/{main.tf,inventory.tpl} "$root/terraform/"
     cp "$PROJECT_ROOT"/*.sh "$root/"

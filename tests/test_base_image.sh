@@ -24,11 +24,11 @@ vm_disk_block() {
 }
 
 ignores_base_image_changes() {
-    vm_disk_block | grep -qE 'ignore_changes\s*=\s*\[.*base_volume_name.*\]'
+    grep -qE 'ignore_changes\s*=\s*\[.*base_volume_name.*\]' <<< "$(vm_disk_block)"
 }
 
 base_image_is_dated() {
-    vm_disk_block | grep -qE 'base_volume_name\s*=\s*"ubuntu-22\.04-base-20[0-9]{6}\.qcow2"'
+    grep -qE 'base_volume_name\s*=\s*"ubuntu-22\.04-base-20[0-9]{6}\.qcow2"' <<< "$(vm_disk_block)"
 }
 
 docs_never_delete_base_image() {

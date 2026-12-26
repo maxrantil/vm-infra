@@ -49,8 +49,9 @@ EOF
 }
 
 pipelining_enabled() {
-    (cd "$PROJECT_ROOT/ansible" && ansible-config dump --only-changed 2> /dev/null) |
-        grep -qE '^ANSIBLE_PIPELINING\(.*= True'
+    local config
+    config=$(cd "$PROJECT_ROOT/ansible" && ansible-config dump --only-changed 2> /dev/null)
+    grep -qE '^ANSIBLE_PIPELINING\(.*= True' <<< "$config"
 }
 
 check "Packages are installed in a single apt transaction" \
