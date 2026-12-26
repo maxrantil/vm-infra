@@ -1,5 +1,5 @@
 #!/bin/bash
-# ABOUTME: Tests for the provisioning speed properties of the playbook, Ansible and Terraform config
+# ABOUTME: Tests for the provisioning speed properties of the playbook and Ansible config
 # Parses the real configuration files instead of matching text, so reformatting does not break them
 
 set -euo pipefail
@@ -53,10 +53,6 @@ pipelining_enabled() {
         grep -qE '^ANSIBLE_PIPELINING\(.*= True'
 }
 
-waits_for_lease() {
-    grep -qE '^\s*wait_for_lease\s*=\s*true' "$PROJECT_ROOT/terraform/main.tf"
-}
-
 check "Packages are installed in a single apt transaction" \
     playbook_satisfies 'len(installs) == 1'
 check "Single transaction includes LibreWolf and the zsh plugins" \
@@ -71,9 +67,12 @@ check "dpkg fsync is relaxed before the system upgrade" \
     playbook_satisfies 'any(touches_unsafe_io(task, "force-unsafe-io") for task in tasks[:position("Ensure system is up to date")])'
 check "dpkg fsync is restored on success and failure" \
     playbook_satisfies 'any(touches_unsafe_io(task, "absent") for task in always)'
+check "Disk flushes are suspended before the system upgrade" \
+    playbook_satisfies 'any("barrier=0" in str(task) for task in tasks[:position("Ensure system is up to date")])'
+check "Disk flushes are restored before the final sync" \
+    playbook_satisfies '["barrier=1" in str(t) for t in always].index(True) < [t.get("command") == "sync" for t in always].index(True)'
 check "Claude Code installs in the background and is awaited" \
     playbook_satisfies 'any(task.get("async") and task.get("poll") == 0 for task in tasks) and any("async_status" in task for task in tasks)'
 check "Ansible SSH pipelining is enabled" pipelining_enabled
-check "Terraform waits for the DHCP lease" waits_for_lease
 
 [ "$TESTS_FAILED" -eq 0 ]

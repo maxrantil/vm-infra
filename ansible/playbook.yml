@@ -35,6 +35,86 @@
 
   tasks:
     - block:
+        # dpkg syncs every unpacked file to disk by default, which dominates large
+        # upgrades. A VM interrupted mid-provisioning is rebuilt, not recovered, so
+        # that protection is suspended here and restored in the always section.
+        - name: Relax dpkg fsync during provisioning
+          copy:
+            dest: /etc/dpkg/dpkg.cfg.d/vm-infra-unsafe-io
+            content: "force-unsafe-io\n"
+            mode: '0644'
+
+        # dpkg still syncs its own database, costing thousands of disk flushes.
+        - name: Suspend disk flushes during provisioning
+          command: mount -o remount,barrier=0 /
+          changed_when: false
+
+        # Install Claude Code CLI
+        # Runs in the background during the apt tasks; awaited before dotfiles setup
+        - name: Check if Claude Code is installed
+          stat:
+            path: "{{ user_home }}/.local/bin/claude"
+          register: claude_installed
+
+        - name: Download Claude Code installer
+          get_url:
+            url: https://claude.ai/install.sh
+            dest: /tmp/claude-install.sh
+            mode: '0755'
+          when: not claude_installed.stat.exists
+
+        - name: Install Claude Code
+          shell: /tmp/claude-install.sh
+          become_user: "{{ ansible_user }}"
+          args:
+            creates: "{{ user_home }}/.local/bin/claude"
+          when: not claude_installed.stat.exists
+          environment:
+            HOME: "{{ user_home }}"
+          async: 600
+          poll: 0
+          register: claude_install_job
+
+        # Install LibreWolf browser for VMs
+        # Repo added directly (not via extrepo): extrepo 0.9 on Ubuntu 22.04 can
+        # no longer validate the extrepo-data index signature. The signing key
+        # is pinned by fingerprint; it matches both repo.librewolf.net/pubkey.gpg
+        # and the key in Debian's extrepo-data (repos/debian/librewolf.yaml).
+        - name: Create apt keyrings directory
+          file:
+            path: /etc/apt/keyrings
+            state: directory
+            mode: '0755'
+
+        - name: Download LibreWolf repository signing key
+          get_url:
+            url: https://repo.librewolf.net/pubkey.gpg
+            dest: /etc/apt/keyrings/librewolf.asc
+            mode: '0644'
+
+        - name: Verify LibreWolf signing key fingerprint
+          shell: >-
+            set -o pipefail &&
+            gpg --show-keys --with-colons /etc/apt/keyrings/librewolf.asc
+            | awk -F: '/^fpr/ {print $10; exit}'
+          args:
+            executable: /bin/bash
+          register: librewolf_key_fpr
+          changed_when: false
+          failed_when: librewolf_key_fpr.stdout != librewolf_key_fingerprint
+
+        - name: Add LibreWolf apt repository
+          copy:
+            dest: /etc/apt/sources.list.d/librewolf.sources
+            mode: '0644'
+            content: |
+              Types: deb
+              URIs: https://repo.librewolf.net
+              Suites: librewolf
+              Components: main
+              Architectures: amd64
+              Signed-By: /etc/apt/keyrings/librewolf.asc
+
         - name: Ensure system is up to date
           apt:
             update_cache: yes
@@ -78,6 +158,11 @@
               - unzip
               - zip
               - net-tools
+
+              # Browser and shell plugins
+              - librewolf
+              - zsh-syntax-highlighting
+              - zsh-autosuggestions
 
             state: present
           register: package_install_result
@@ -168,76 +253,15 @@
           args:
             creates: /usr/local/bin/starship
 
-        # Install Claude Code CLI
-        - name: Check if Claude Code is installed
-          stat:
-            path: "{{ user_home }}/.local/bin/claude"
-          register: claude_installed
-
-        - name: Download Claude Code installer
-          get_url:
-            url: https://claude.ai/install.sh
-            dest: /tmp/claude-install.sh
-            mode: '0755'
-          when: not claude_installed.stat.exists
-
-        - name: Install Claude Code
-          shell: /tmp/claude-install.sh
+        - name: Wait for Claude Code installation
+          async_status:
+            jid: "{{ claude_install_job.ansible_job_id }}"
           become_user: "{{ ansible_user }}"
-          args:
-            creates: "{{ user_home }}/.local/bin/claude"
+          register: claude_install_result
+          until: claude_install_result.finished
+          retries: 300
+          delay: 2
           when: not claude_installed.stat.exists
-          environment:
-            HOME: "{{ user_home }}"
-
-        # Install LibreWolf browser for VMs
-        # Repo added directly (not via extrepo): extrepo 0.9 on Ubuntu 22.04 can
-        # no longer validate the extrepo-data index signature. The signing key
-        # is pinned by fingerprint; it matches both repo.librewolf.net/pubkey.gpg
-        # and the key in Debian's extrepo-data (repos/debian/librewolf.yaml).
-        - name: Create apt keyrings directory
-          file:
-            path: /etc/apt/keyrings
-            state: directory
-            mode: '0755'
-
-        - name: Download LibreWolf repository signing key
-          get_url:
-            url: https://repo.librewolf.net/pubkey.gpg
-            dest: /etc/apt/keyrings/librewolf.asc
-            mode: '0644'
-
-        - name: Verify LibreWolf signing key fingerprint
-          shell: >-
-            set -o pipefail &&
-            gpg --show-keys --with-colons /etc/apt/keyrings/librewolf.asc
-            | awk -F: '/^fpr/ {print $10; exit}'
-          args:
-            executable: /bin/bash
-          register: librewolf_key_fpr
-          changed_when: false
-          failed_when: librewolf_key_fpr.stdout != librewolf_key_fingerprint
-
-        - name: Add LibreWolf apt repository
-          copy:
-            dest: /etc/apt/sources.list.d/librewolf.sources
-            mode: '0644'
-            content: |
-              Types: deb
-              URIs: https://repo.librewolf.net
-              Suites: librewolf
-              Components: main
-              Architectures: amd64
-              Signed-By: /etc/apt/keyrings/librewolf.asc
-
-        - name: Update apt cache after adding LibreWolf repository
-          apt:
-            update_cache: yes
-
-        - name: Install LibreWolf browser
-          apt:
-            name: librewolf
-            state: present
 
         - name: Change default shell to zsh for user
           user:
@@ -317,17 +341,6 @@
             owner: "{{ ansible_user }}"
             group: "{{ ansible_user }}"
             mode: '0644'
-
-        # Install zsh plugins
-        - name: Install zsh-syntax-highlighting
-          apt:
-            name: zsh-syntax-highlighting
-            state: present
-
-        - name: Install zsh-autosuggestions
-          apt:
-            name: zsh-autosuggestions
-            state: present
 
         # Create nvim directories
         - name: Create nvim undo directory
@@ -424,6 +437,19 @@
               ═══════════════════════════════════════════════════════════════
 
       always:
+        - name: Restore disk flushes
+          command: mount -o remount,barrier=1 /
+          changed_when: false
+
+        - name: Flush package files to disk
+          command: sync
+          changed_when: false
+
+        - name: Restore dpkg fsync
+          file:
+            path: /etc/dpkg/dpkg.cfg.d/vm-infra-unsafe-io
+            state: absent
+
         - name: Log provisioning result
           delegate_to: localhost
           become: no
