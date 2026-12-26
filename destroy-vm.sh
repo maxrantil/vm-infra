@@ -68,7 +68,8 @@ fi
 
 # Regenerate merged inventory (atomic write)
 if ls "$SCRIPT_DIR/ansible/inventory.d"/*.ini 1> /dev/null 2>&1; then
-    cat "$SCRIPT_DIR/ansible/inventory.d"/*.ini > "$SCRIPT_DIR/ansible/inventory.ini.tmp" &&
+    # Fragments carry no group header; terraform/main.tf writes the same one on merge
+    { echo "[vms]" && cat "$SCRIPT_DIR/ansible/inventory.d"/*.ini; } > "$SCRIPT_DIR/ansible/inventory.ini.tmp" &&
         mv "$SCRIPT_DIR/ansible/inventory.ini.tmp" "$SCRIPT_DIR/ansible/inventory.ini"
     echo -e "${GREEN}✓ Regenerated inventory with remaining VMs${NC}"
 else
