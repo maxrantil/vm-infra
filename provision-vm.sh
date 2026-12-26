@@ -121,10 +121,26 @@ validate_username "$VM_USERNAME"
 # SEC-007: Rollback mechanism on failure (CVSS 5.0)
 VM_CREATED=false
 
+# Rollback may only destroy a VM that this run created. A VM that was already
+# there can hold user data, so assume it exists until its state proves otherwise.
+VM_EXISTED=true
+
+# Unreadable state counts as existing, so that rollback never destroys on doubt
+vm_exists_in_state() {
+    local state
+    state=$(terraform state pull 2> /dev/null) || return 0
+    grep -qE '"type": *"libvirt_(domain|volume)"' <<< "$state"
+}
+
 cleanup_on_failure() {
     local exit_code=$?
     if [ $exit_code -ne 0 ] && [ "$VM_CREATED" = true ]; then
-        if [ "$KEEP_ON_FAILURE" = 1 ]; then
+        if [ "$VM_EXISTED" = true ]; then
+            echo "" >&2
+            echo -e "${YELLOW}[INFO] Provisioning failed, keeping VM '$VM_NAME' because it existed before this run${NC}" >&2
+            echo -e "${YELLOW}       VM accessible at: ssh -i ~/.ssh/vm_key $VM_USERNAME@$VM_IP${NC}" >&2
+            echo -e "${YELLOW}       To destroy it: ./destroy-vm.sh $VM_NAME${NC}" >&2
+        elif [ "$KEEP_ON_FAILURE" = 1 ]; then
             echo "" >&2
             echo -e "${YELLOW}[INFO] Provisioning failed but --keep-on-failure set, preserving VM${NC}" >&2
             echo -e "${YELLOW}       VM accessible at: ssh -i ~/.ssh/vm_key $VM_USERNAME@$VM_IP${NC}" >&2
@@ -303,6 +319,10 @@ if terraform workspace list | grep -q "^\*\?\s*${VM_NAME}$"; then
 else
     echo "Creating new workspace: $VM_NAME"
     terraform workspace new "$VM_NAME"
+fi
+
+if ! vm_exists_in_state; then
+    VM_EXISTED=false
 fi
 
 # Create VM (BUG-003: Proper quoting for paths with spaces)

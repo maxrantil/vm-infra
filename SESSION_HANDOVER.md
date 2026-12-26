@@ -1,8 +1,8 @@
-# Session Handoff: Faster VM Provisioning
+# Session Handoff: Faster Provisioning and Safer Re-runs
 
 **Date**: 2026-12-26
-**PRs** (all drafts): #136 (ShellCheck), #135 (keep existing VMs on failure), #134 (faster provisioning)
-**Branch**: `perf/faster-provisioning`
+**PRs**: #136 (ShellCheck), #134 (faster provisioning), #135 (keep existing VMs on failure)
+**Branch**: `master`, once #135 is merged
 
 ## ✅ Completed Work
 
@@ -12,6 +12,8 @@
 - New VMs use `ubuntu-22.04-base-20261213.qcow2` (signature and checksum verified)
 - `ignore_changes` stops a base image change from replacing existing VM disks
 - Docs no longer advise deleting the base image, which existing VMs depend on
+- A failed `provision-vm.sh` re-run no longer destroys a VM that already existed
+- 66 `command | grep -q` races fixed, so CI's ShellCheck passes again
 - `test_inventory_fragments.sh` no longer deletes the real `ansible/inventory.d/*.ini`
 
 ## 📊 Measurements (2 GB, 2 vCPU VM)
@@ -42,20 +44,18 @@ Tried and dropped: Terraform `wait_for_lease` gave no gain (guest boot is the li
 
 ## 🚀 Next Session Priorities
 
-1. Merge #136 first, then update #134 and #135 so their ShellCheck runs pass
-2. Review and merge #135 and #134, in either order
-3. `destroy-vm.sh`: regenerated inventory loses its `[vms]` header when VMs remain
-4. Repair the suites that fail on master: the three above and `test_precommit_secrets.sh`
+1. `destroy-vm.sh`: regenerated inventory loses its `[vms]` header when VMs remain
+2. Repair the four suites that fail on master: the three above and `test_precommit_secrets.sh`
 
 ## 📝 Startup Prompt for Next Session
 
 ```text
-Read CLAUDE.md to understand our workflow, then continue from the provisioning speed work (complete on perf/faster-provisioning).
+Read CLAUDE.md to understand our workflow, then continue from the provisioning speed and safety work (complete, PRs #134, #135, #136).
 
-**Immediate priority**: Merge PR #136, then #135 and #134, then fix the [vms] header in destroy-vm.sh
+**Immediate priority**: Keep the [vms] header when destroy-vm.sh regenerates the inventory
 **Context**: Provisioning takes about 5 minutes, and failed re-runs no longer destroy existing VMs
-**Reference docs**: SESSION_HANDOVER.md, the three PR descriptions
+**Reference docs**: SESSION_HANDOVER.md, destroy-vm.sh, tests/test_inventory_cleanup.sh
 **Ready state**: Clean working tree, four suites already failing on master
 
-**Expected scope**: All three PRs merged, header fix done test-first
+**Expected scope**: Header fix done test-first, then the failing suites
 ```
