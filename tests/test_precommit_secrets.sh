@@ -112,7 +112,7 @@ AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY
 TESTEOF
 
     # Run detect-secrets scan (should detect secrets)
-    if detect-secrets scan "$test_file" 2>&1 | grep -q "AWS"; then
+    if grep -q "AWS" <<< "$(detect-secrets scan "$test_file" 2>&1)"; then
         assert_success "Detected AWS credentials in test file"
     else
         assert_failure "Failed to detect AWS credentials"
@@ -123,7 +123,7 @@ TESTEOF
 GITHUB_TOKEN=ghp_1234567890abcdefghijklmnopqrstuvwxyz12  # pragma: allowlist secret
 TESTEOF
 
-    if detect-secrets scan "$test_file" 2>&1 | grep -q -i "github\|secret"; then
+    if grep -q -i "github\|secret" <<< "$(detect-secrets scan "$test_file" 2>&1)"; then
         assert_success "Detected GitHub token in test file"
     else
         assert_failure "Failed to detect GitHub token"
@@ -204,21 +204,21 @@ test_precommit_detect_secrets_integration() {
     fi
 
     # Verify hook points to correct repository
-    if grep -A 5 "detect-secrets" "$PROJECT_ROOT/.pre-commit-config.yaml" | grep -q "github.com/Yelp/detect-secrets"; then
+    if grep -q "github.com/Yelp/detect-secrets" <<< "$(grep -A 5 "detect-secrets" "$PROJECT_ROOT/.pre-commit-config.yaml")"; then
         assert_success "detect-secrets hook uses official Yelp repository"
     else
         assert_failure "detect-secrets hook repository incorrect"
     fi
 
     # Verify hook version is v1.5.0
-    if grep -A 5 "detect-secrets" "$PROJECT_ROOT/.pre-commit-config.yaml" | grep -q "rev: v1.5.0"; then
+    if grep -q "rev: v1.5.0" <<< "$(grep -A 5 "detect-secrets" "$PROJECT_ROOT/.pre-commit-config.yaml")"; then
         assert_success "detect-secrets hook version is v1.5.0"
     else
         assert_failure "detect-secrets hook version mismatch"
     fi
 
     # Verify baseline argument is configured
-    if grep -A 10 "detect-secrets" "$PROJECT_ROOT/.pre-commit-config.yaml" | grep -q "\\.secrets\\.baseline"; then
+    if grep -q "\\.secrets\\.baseline" <<< "$(grep -A 10 "detect-secrets" "$PROJECT_ROOT/.pre-commit-config.yaml")"; then
         assert_success "Hook configured to use .secrets.baseline"
     else
         assert_failure "Hook missing baseline configuration"
