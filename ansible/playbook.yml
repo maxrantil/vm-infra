@@ -35,19 +35,27 @@
 
   tasks:
     - block:
+        - name: Check if this VM was already provisioned
+          stat:
+            path: "{{ dotfiles_dir }}/.install_complete"
+          register: provisioned
+
         # dpkg syncs every unpacked file to disk by default, which dominates large
         # upgrades. A VM interrupted mid-provisioning is rebuilt, not recovered, so
         # that protection is suspended here and restored in the always section.
+        # VMs that were already provisioned may hold user data and keep it.
         - name: Relax dpkg fsync during provisioning
           copy:
             dest: /etc/dpkg/dpkg.cfg.d/vm-infra-unsafe-io
             content: "force-unsafe-io\n"
             mode: '0644'
+          when: not provisioned.stat.exists
 
         # dpkg still syncs its own database, costing thousands of disk flushes.
         - name: Suspend disk flushes during provisioning
           command: mount -o remount,barrier=0 /
           changed_when: false
+          when: not provisioned.stat.exists
 
         # Install Claude Code CLI
         # Runs in the background during the apt tasks; awaited before dotfiles setup
@@ -437,6 +445,11 @@
               ═══════════════════════════════════════════════════════════════
 
       always:
+        - name: Restore dpkg fsync
+          file:
+            path: /etc/dpkg/dpkg.cfg.d/vm-infra-unsafe-io
+            state: absent
+
         - name: Restore disk flushes
           command: mount -o remount,barrier=1 /
           changed_when: false
@@ -444,11 +457,6 @@
         - name: Flush package files to disk
           command: sync
           changed_when: false
-
-        - name: Restore dpkg fsync
-          file:
-            path: /etc/dpkg/dpkg.cfg.d/vm-infra-unsafe-io
-            state: absent
 
         - name: Log provisioning result
           delegate_to: localhost
