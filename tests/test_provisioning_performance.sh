@@ -69,6 +69,8 @@ check "dpkg fsync is restored on success and failure" \
     playbook_satisfies 'any(touches_unsafe_io(task, "absent") for task in always)'
 check "Disk flushes are suspended before the system upgrade" \
     playbook_satisfies 'any("barrier=0" in str(task) for task in tasks[:position("Ensure system is up to date")])'
+check "Already provisioned VMs keep full disk safety" \
+    playbook_satisfies 'all("provisioned.stat.exists" in str(task.get("when")) for task in tasks if touches_unsafe_io(task, "force-unsafe-io") or "barrier=0" in str(task)) and tasks[0].get("register") == "provisioned"'
 check "Disk flushes are restored before the final sync" \
     playbook_satisfies '["barrier=1" in str(t) for t in always].index(True) < [t.get("command") == "sync" for t in always].index(True)'
 check "Claude Code installs in the background and is awaited" \
