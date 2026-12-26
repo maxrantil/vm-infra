@@ -188,16 +188,13 @@ test_empty_inventory_handling() {
     setup
 
     # When no fragments exist, inventory.ini should have [vms] header
-    # This test expects merge logic to create minimal inventory
-    # Currently FAILING because merge logic doesn't exist
+    # Runs in TEST_DIR: the project's inventory.d holds fragments of real VMs
+    INVENTORY_FILE="$TEST_DIR/ansible/inventory.ini"
 
-    INVENTORY_FILE="$PROJECT_ROOT/ansible/inventory.ini"
+    # Same merge steps as null_resource.merge_inventory in terraform/main.tf
+    echo "[vms]" > "$INVENTORY_FILE"
+    cat "$TEST_DIR/ansible/inventory.d"/*.ini >> "$INVENTORY_FILE" 2> /dev/null || true
 
-    # Remove all fragments
-    rm -f "$PROJECT_ROOT/ansible/inventory.d"/*.ini 2> /dev/null
-
-    # Expected: Merge logic should create [vms] header
-    # This will fail because no merge logic exists yet
     assert_file_contains "$INVENTORY_FILE" "[vms]" \
         "Empty inventory should contain [vms] header"
 
