@@ -18,17 +18,30 @@ TESTS_FAILED=0
 # Get script directory and project root
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-PLAYBOOK_PATH="$PROJECT_ROOT/ansible/playbook.yml"
+
+# Tests inject failures into a private copy, never into the project's own playbook
+WORK_DIR=$(mktemp -d)
+WORK_ANSIBLE_DIR="$WORK_DIR/ansible"
+PLAYBOOK_PATH="$WORK_ANSIBLE_DIR/playbook.yml"
+cp -R "$PROJECT_ROOT/ansible" "$WORK_ANSIBLE_DIR"
 
 # Source cleanup library
 # shellcheck source=tests/lib/cleanup.sh
 source "$SCRIPT_DIR/lib/cleanup.sh"
 
-# Test ID for resource tracking
-TEST_ID="rollback-integration-$$"
-
 # Clean up provisioning.log before tests (ensures clean slate)
-rm -f "$PROJECT_ROOT/ansible/provisioning.log"
+rm -f "$WORK_ANSIBLE_DIR/provisioning.log"
+
+# VMs provisioned by this run, one Terraform workspace each
+VM_USERNAME="mr"
+TEST_VMS=(
+    "test-vm-rescue-pkg-$$"
+    "test-vm-rescue-git-$$"
+    "test-vm-log-success-$$"
+    "test-vm-log-failure-$$"
+    "test-vm-idempotent-$$"
+    "test-vm-usability-$$"
+)
 
 # Cleanup function for this test suite
 cleanup_on_exit() {
@@ -38,16 +51,11 @@ cleanup_on_exit() {
     echo -e "${BLUE}Cleanup triggered (exit code: $exit_code)${NC}"
     echo -e "${BLUE}========================================${NC}"
 
-    # Clean up any test VMs
-    cleanup_test_vm "test-vm-rescue-pkg-$$"
-    cleanup_test_vm "test-vm-dotfiles-$$"
-    cleanup_test_vm "test-vm-log-success-$$"
-    cleanup_test_vm "test-vm-log-failure-$$"
-    cleanup_test_vm "test-vm-idempotent-$$"
-    cleanup_test_vm "test-vm-usability-$$"
-
-    # Clean up test artifacts
-    cleanup_test_artifacts "$TEST_ID"
+    local vm_name
+    for vm_name in "${TEST_VMS[@]}"; do
+        cleanup_test_vm "$vm_name" || true
+    done
+    cleanup_test_artifacts "$WORK_DIR"
 
     echo -e "${BLUE}========================================${NC}"
     echo -e "${GREEN}Cleanup complete${NC}"
@@ -81,7 +89,7 @@ test_start() {
 
 # Helper: Backup playbook for mutation tests
 backup_playbook() {
-    local backup_file="/tmp/playbook-backup-$$"
+    local backup_file="$WORK_DIR/playbook-backup"
     cp "$PLAYBOOK_PATH" "$backup_file"
     echo "$backup_file"
 }
@@ -110,12 +118,19 @@ provision_test_vm() {
         terraform init -upgrade > /dev/null 2>&1 || return 1
     fi
 
+    local terraform_vars=(
+        -var="vm_name=$vm_name"
+        -var="vm_username=$VM_USERNAME"
+        -var="memory=$memory"
+        -var="vcpus=$vcpus"
+    )
+
+    # Isolated state per VM, as in provision-vm.sh
+    terraform workspace new "$vm_name" > /dev/null 2>&1 || return 1
+
     # Apply terraform configuration
-    if ! terraform apply -auto-approve \
-        -var="vm_name=$vm_name" \
-        -var="memory=$memory" \
-        -var="vcpus=$vcpus" \
-        > /dev/null 2>&1; then
+    if ! terraform apply -auto-approve "${terraform_vars[@]}" > "$WORK_DIR/terraform.log" 2>&1; then
+        tail -20 "$WORK_DIR/terraform.log" >&2
         echo -e "${RED}  ✗ VM provisioning failed${NC}" >&2
         cd "$PROJECT_ROOT" || return 1
         return 1
@@ -126,7 +141,7 @@ provision_test_vm() {
     # Get VM IP with retry (DHCP takes time)
     echo -e "${BLUE}  Getting VM IP address...${NC}" >&2
     local vm_ip
-    local retries=10
+    local retries=30
     for ((i = 1; i <= retries; i++)); do
         vm_ip=$(terraform output -raw vm_ip 2> /dev/null || echo "pending")
         if [[ "$vm_ip" != "pending" && -n "$vm_ip" ]]; then
@@ -136,7 +151,7 @@ provision_test_vm() {
             return 0
         fi
         sleep 2
-        terraform refresh -var="vm_name=$vm_name" -var="memory=$memory" -var="vcpus=$vcpus" > /dev/null 2>&1
+        terraform apply -auto-approve "${terraform_vars[@]}" > /dev/null 2>&1
     done
 
     echo -e "${RED}  ✗ Failed to get VM IP${NC}" >&2
@@ -156,7 +171,7 @@ wait_for_vm_ready() {
     local elapsed=0
     while [[ $elapsed -lt $max_wait ]]; do
         if ssh -i "$HOME/.ssh/vm_key" -o StrictHostKeyChecking=no -o ConnectTimeout=5 \
-            -o BatchMode=yes "mr@$vm_ip" "echo test" > /dev/null 2>&1; then
+            -o BatchMode=yes "$VM_USERNAME@$vm_ip" "echo test" > /dev/null 2>&1; then
             echo -e "${GREEN}  ✓ SSH accessible${NC}" >&2
             break
         fi
@@ -175,7 +190,7 @@ wait_for_vm_ready() {
     elapsed=0
     while [[ $elapsed -lt $max_wait ]]; do
         if ssh -i "$HOME/.ssh/vm_key" -o StrictHostKeyChecking=no -o ConnectTimeout=5 \
-            "mr@$vm_ip" "cloud-init status --wait" > /dev/null 2>&1; then
+            "$VM_USERNAME@$vm_ip" "cloud-init status --wait" > /dev/null 2>&1; then
             echo -e "${GREEN}  ✓ Cloud-init complete${NC}" >&2
             return 0
         fi
@@ -192,19 +207,19 @@ wait_for_vm_ready() {
 run_ansible_playbook() {
     local vm_name="$1"
     local vm_ip="$2"
-    local output_file="${3:-/tmp/ansible-output-$$}"
+    local output_file="${3:-$WORK_DIR/ansible-output}"
     local dotfiles_path="${4:-}" # Optional: local dotfiles path for testing
 
     echo -e "${BLUE}  Running Ansible playbook...${NC}" >&2
 
     # Create temporary inventory
-    local inventory_file="/tmp/test-inventory-$$"
+    local inventory_file="$WORK_DIR/test-inventory"
     cat > "$inventory_file" << EOF
 [$vm_name]
-$vm_ip ansible_user=mr ansible_ssh_private_key_file=$HOME/.ssh/vm_key ansible_ssh_common_args='-o StrictHostKeyChecking=no'
+$vm_ip ansible_user=$VM_USERNAME ansible_ssh_private_key_file=$HOME/.ssh/vm_key ansible_ssh_common_args='-o StrictHostKeyChecking=no'
 EOF
 
-    cd "$PROJECT_ROOT/ansible" || return 1
+    cd "$WORK_ANSIBLE_DIR" || return 1
 
     # Run playbook (capture output, allow failure)
     local exit_code=0
@@ -232,7 +247,7 @@ test_rescue_executes_on_package_failure() {
     local vm_name="test-vm-rescue-pkg-$$"
     local backup_file
     local vm_ip
-    local ansible_output="/tmp/ansible-test1-$$"
+    local ansible_output="$WORK_DIR/ansible-test1"
 
     # Backup original playbook
     backup_file=$(backup_playbook)
@@ -268,7 +283,7 @@ test_rescue_executes_on_package_failure() {
     fi
 
     # Verify provisioning.log exists and contains "FAILED"
-    local log_file="$PROJECT_ROOT/ansible/provisioning.log"
+    local log_file="$WORK_ANSIBLE_DIR/provisioning.log"
     if [[ ! -f "$log_file" ]]; then
         fail "provisioning.log not created" "Log file exists" "File missing"
         rm -f "$ansible_output"
@@ -294,7 +309,7 @@ test_rescue_cleans_dotfiles_on_failure() {
     local vm_name="test-vm-rescue-git-$$"
     local backup_file
     local vm_ip
-    local ansible_output="/tmp/ansible-test2-$$"
+    local ansible_output="$WORK_DIR/ansible-test2"
 
     # Backup original playbook
     backup_file=$(backup_playbook)
@@ -329,15 +344,15 @@ test_rescue_cleans_dotfiles_on_failure() {
     fi
 
     # Verify dotfiles directory was removed on the VM
-    # The rescue block should remove ~/dotfiles after git clone fails
-    if ssh -i "$HOME/.ssh/vm_key" -o StrictHostKeyChecking=no "mr@$vm_ip" "test -d ~/dotfiles" 2> /dev/null; then
+    # The rescue block should remove ~/.dotfiles after git clone fails
+    if ssh -i "$HOME/.ssh/vm_key" -o StrictHostKeyChecking=no "$VM_USERNAME@$vm_ip" "test -d ~/.dotfiles" 2> /dev/null; then
         fail "Dotfiles directory still exists after rescue" "Directory removed" "Directory found"
         rm -f "$ansible_output"
         return
     fi
 
     # Verify provisioning.log exists and contains "FAILED"
-    local log_file="$PROJECT_ROOT/ansible/provisioning.log"
+    local log_file="$WORK_ANSIBLE_DIR/provisioning.log"
     if [[ ! -f "$log_file" ]]; then
         fail "provisioning.log not created" "Log file exists" "File missing"
         rm -f "$ansible_output"
@@ -362,14 +377,14 @@ test_always_logs_success() {
 
     local vm_name="test-vm-log-success-$$"
     local vm_ip
-    local ansible_output="/tmp/ansible-test3-$$"
+    local ansible_output="$WORK_DIR/ansible-test3"
 
     # Backup original playbook
     backup_file=$(backup_playbook)
     trap 'restore_playbook "$backup_file"' RETURN
 
     # Clean up old provisioning.log before test (ensure fresh state)
-    rm -f "$PROJECT_ROOT/ansible/provisioning.log"
+    rm -f "$WORK_ANSIBLE_DIR/provisioning.log"
 
     # Skip heavy tasks for always block test (minimal playbook for speed/stability)
     echo -e "${BLUE}  Skipping heavy tasks to test always block in isolation...${NC}"
@@ -400,20 +415,6 @@ test_always_logs_success() {
     sed -i '/- name: Create \.ssh directory for user/,/mode: .0700./ {
       /^[^#]/s/^/          # /
     }' "$PLAYBOOK_PATH"
-    sed -i '/- name: Generate VM-specific deploy key/,/become_user:/ {
-      /^[^#]/s/^/          # /
-    }' "$PLAYBOOK_PATH"
-    sed -i '/- name: Set deploy key permissions/,/group:/ {
-      /^[^#]/s/^/          # /
-    }' "$PLAYBOOK_PATH"
-    sed -i '/- name: Display public deploy key/,/changed_when: false/ {
-      /^[^#]/s/^/          # /
-    }' "$PLAYBOOK_PATH"
-    # Remove deploy key instructions task (debug-only, no functional impact)
-    # Delete from this task up to (but not including) the next task
-    sed -i '/- name: Deploy key setup instructions/,/- name: Add GitHub to known hosts/{
-      /- name: Add GitHub to known hosts/!d
-    }' "$PLAYBOOK_PATH"
     sed -i '/- name: Add GitHub to known hosts/,/become_user:/ {
       /^[^#]/s/^/          # /
     }' "$PLAYBOOK_PATH"
@@ -426,14 +427,6 @@ test_always_logs_success() {
       /^[^#]/s/^/          # /
     }' "$PLAYBOOK_PATH"
     sed -i '/- name: Mark dotfiles installation as complete/,/mode:/ {
-      /^[^#]/s/^/          # /
-    }' "$PLAYBOOK_PATH"
-
-    # Skip zsh plugin tasks
-    sed -i '/- name: Install zsh-syntax-highlighting/,/state: present/ {
-      /^[^#]/s/^/          # /
-    }' "$PLAYBOOK_PATH"
-    sed -i '/- name: Install zsh-autosuggestions/,/state: present/ {
       /^[^#]/s/^/          # /
     }' "$PLAYBOOK_PATH"
 
@@ -462,7 +455,7 @@ test_always_logs_success() {
     fi
 
     # Verify provisioning.log exists
-    local log_file="$PROJECT_ROOT/ansible/provisioning.log"
+    local log_file="$WORK_ANSIBLE_DIR/provisioning.log"
     if [[ ! -f "$log_file" ]]; then
         fail "provisioning.log not created" "Log file exists" "File missing"
         rm -f "$ansible_output"
@@ -508,14 +501,14 @@ test_always_logs_failure() {
 
     local vm_name="test-vm-log-failure-$$"
     local vm_ip
-    local ansible_output="/tmp/ansible-test4-$$"
+    local ansible_output="$WORK_DIR/ansible-test4"
 
     # Backup original playbook
     backup_file=$(backup_playbook)
     trap 'restore_playbook "$backup_file"' RETURN
 
     # Clean up old provisioning.log before test (ensure fresh state)
-    rm -f "$PROJECT_ROOT/ansible/provisioning.log"
+    rm -f "$WORK_ANSIBLE_DIR/provisioning.log"
 
     # Skip heavy tasks (minimal playbook for speed/stability)
     echo -e "${BLUE}  Using minimal playbook to test always block on failure...${NC}"
@@ -546,15 +539,6 @@ test_always_logs_failure() {
     sed -i '/- name: Create \.ssh directory for user/,/mode: .0700./ {
       /^[^#]/s/^/          # /
     }' "$PLAYBOOK_PATH"
-    sed -i '/- name: Generate VM-specific deploy key/,/become_user:/ {
-      /^[^#]/s/^/          # /
-    }' "$PLAYBOOK_PATH"
-    sed -i '/- name: Set deploy key permissions/,/group:/ {
-      /^[^#]/s/^/          # /
-    }' "$PLAYBOOK_PATH"
-    sed -i '/- name: Deploy key setup instructions/,/- name: Add GitHub to known hosts/{
-      /- name: Add GitHub to known hosts/!d
-    }' "$PLAYBOOK_PATH"
     sed -i '/- name: Add GitHub to known hosts/,/become_user:/ {
       /^[^#]/s/^/          # /
     }' "$PLAYBOOK_PATH"
@@ -567,14 +551,6 @@ test_always_logs_failure() {
       /^[^#]/s/^/          # /
     }' "$PLAYBOOK_PATH"
     sed -i '/- name: Mark dotfiles installation as complete/,/mode:/ {
-      /^[^#]/s/^/          # /
-    }' "$PLAYBOOK_PATH"
-
-    # Skip zsh plugin tasks
-    sed -i '/- name: Install zsh-syntax-highlighting/,/state: present/ {
-      /^[^#]/s/^/          # /
-    }' "$PLAYBOOK_PATH"
-    sed -i '/- name: Install zsh-autosuggestions/,/state: present/ {
       /^[^#]/s/^/          # /
     }' "$PLAYBOOK_PATH"
 
@@ -602,7 +578,7 @@ test_always_logs_failure() {
     # We verify failure through provisioning.log content, not exit code
 
     # Verify provisioning.log exists
-    local log_file="$PROJECT_ROOT/ansible/provisioning.log"
+    local log_file="$WORK_ANSIBLE_DIR/provisioning.log"
     if [[ ! -f "$log_file" ]]; then
         fail "provisioning.log not created" "Log file exists" "File missing"
         rm -f "$ansible_output"
@@ -657,15 +633,15 @@ test_rescue_idempotent() {
 
     local vm_name="test-vm-idempotent-$$"
     local vm_ip
-    local ansible_output1="/tmp/ansible-test5-run1-$$"
-    local ansible_output2="/tmp/ansible-test5-run2-$$"
+    local ansible_output1="$WORK_DIR/ansible-test5-run1"
+    local ansible_output2="$WORK_DIR/ansible-test5-run2"
 
     # Backup original playbook
     backup_file=$(backup_playbook)
     trap 'restore_playbook "$backup_file"' RETURN
 
     # Clean up old provisioning.log before test
-    rm -f "$PROJECT_ROOT/ansible/provisioning.log"
+    rm -f "$WORK_ANSIBLE_DIR/provisioning.log"
 
     # Inject git clone failure (same as Test 2)
     echo -e "${BLUE}  Injecting git clone failure for idempotency test...${NC}"
@@ -716,7 +692,7 @@ test_rescue_idempotent() {
     fi
 
     # Verify VM still accessible after both runs
-    if ! grep -q "VM accessible" <<< "$(ssh -i "$HOME/.ssh/vm_key" -o StrictHostKeyChecking=no "mr@$vm_ip" "echo 'VM accessible'" 2> /dev/null)"; then
+    if ! grep -q "VM accessible" <<< "$(ssh -i "$HOME/.ssh/vm_key" -o StrictHostKeyChecking=no "$VM_USERNAME@$vm_ip" "echo 'VM accessible'" 2> /dev/null)"; then
         fail "VM not accessible after idempotency test" "SSH working" "SSH failed"
         rm -f "$ansible_output1" "$ansible_output2"
         return
@@ -734,14 +710,14 @@ test_rescue_preserves_vm_usability() {
 
     local vm_name="test-vm-usability-$$"
     local vm_ip
-    local ansible_output="/tmp/ansible-test6-$$"
+    local ansible_output="$WORK_DIR/ansible-test6"
 
     # Backup original playbook
     backup_file=$(backup_playbook)
     trap 'restore_playbook "$backup_file"' RETURN
 
     # Clean up old provisioning.log before test
-    rm -f "$PROJECT_ROOT/ansible/provisioning.log"
+    rm -f "$WORK_ANSIBLE_DIR/provisioning.log"
 
     # Inject git clone failure (rescue block will clean up dotfiles)
     echo -e "${BLUE}  Injecting git clone failure to test VM usability after rescue...${NC}"
@@ -771,7 +747,7 @@ test_rescue_preserves_vm_usability() {
 
     # Test 1: Verify VM remains SSH-accessible
     echo -e "${BLUE}  Verifying SSH accessibility after rescue...${NC}"
-    if ! grep -q "SSH test successful" <<< "$(ssh -i "$HOME/.ssh/vm_key" -o StrictHostKeyChecking=no "mr@$vm_ip" "echo 'SSH test successful'" 2> /dev/null)"; then
+    if ! grep -q "SSH test successful" <<< "$(ssh -i "$HOME/.ssh/vm_key" -o StrictHostKeyChecking=no "$VM_USERNAME@$vm_ip" "echo 'SSH test successful'" 2> /dev/null)"; then
         fail "VM not SSH-accessible after rescue" "SSH working" "SSH failed"
         rm -f "$ansible_output"
         return
@@ -779,7 +755,7 @@ test_rescue_preserves_vm_usability() {
 
     # Test 2: Verify core packages still installed (from block: section before failure)
     echo -e "${BLUE}  Verifying core packages still installed...${NC}"
-    if ! grep -q "/usr/bin" <<< "$(ssh -i "$HOME/.ssh/vm_key" -o StrictHostKeyChecking=no "mr@$vm_ip" "which git && which zsh && which nvim" 2> /dev/null)"; then
+    if ! grep -q "/usr/bin" <<< "$(ssh -i "$HOME/.ssh/vm_key" -o StrictHostKeyChecking=no "$VM_USERNAME@$vm_ip" "which git && which zsh && which nvim" 2> /dev/null)"; then
         fail "Core packages not installed after rescue" "git/zsh/nvim present" "Packages missing"
         rm -f "$ansible_output"
         return
@@ -787,7 +763,7 @@ test_rescue_preserves_vm_usability() {
 
     # Test 3: Verify user shell is zsh (from block: section before failure)
     echo -e "${BLUE}  Verifying user shell configuration...${NC}"
-    if ! grep -q "/usr/bin/zsh" <<< "$(ssh -i "$HOME/.ssh/vm_key" -o StrictHostKeyChecking=no "mr@$vm_ip" "grep '^mr:' /etc/passwd" 2> /dev/null)"; then
+    if ! grep -q "/usr/bin/zsh" <<< "$(ssh -i "$HOME/.ssh/vm_key" -o StrictHostKeyChecking=no "$VM_USERNAME@$vm_ip" "grep '^mr:' /etc/passwd" 2> /dev/null)"; then
         fail "User shell not configured after rescue" "mr using zsh" "Shell not zsh"
         rm -f "$ansible_output"
         return
@@ -795,7 +771,7 @@ test_rescue_preserves_vm_usability() {
 
     # Test 4: Verify VM can execute commands normally
     echo -e "${BLUE}  Verifying VM can execute commands...${NC}"
-    if ! grep -q "mr" <<< "$(ssh -i "$HOME/.ssh/vm_key" -o StrictHostKeyChecking=no "mr@$vm_ip" "ls /home/mr && whoami && hostname" 2> /dev/null)"; then
+    if ! grep -q "mr" <<< "$(ssh -i "$HOME/.ssh/vm_key" -o StrictHostKeyChecking=no "$VM_USERNAME@$vm_ip" "ls /home/mr && whoami && hostname" 2> /dev/null)"; then
         fail "VM cannot execute commands after rescue" "Commands working" "Commands failed"
         rm -f "$ansible_output"
         return
@@ -807,42 +783,47 @@ test_rescue_preserves_vm_usability() {
     pass "VM remains fully usable and accessible after rescue block execution"
 }
 
-# Main execution (only run if executed directly, not sourced)
-if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
-    echo -e "${YELLOW}========================================${NC}"
-    echo -e "${YELLOW}Ansible Rollback Integration Tests${NC}"
-    echo -e "${YELLOW}========================================${NC}"
-    echo -e "${BLUE}Test ID: $TEST_ID${NC}"
-    echo ""
-    echo -e "${YELLOW}⚠️  WARNING: These tests provision real VMs${NC}"
-    echo -e "${YELLOW}    Estimated runtime: 15-30 minutes${NC}"
-    echo -e "${YELLOW}    Requires: libvirt/KVM, Terraform, Ansible${NC}"
-    echo ""
+# Run one test by number, then free its VM's memory before the next one starts
+run_test() {
+    local number="$1"
+    case "$number" in
+        1) test_rescue_executes_on_package_failure ;;
+        2) test_rescue_cleans_dotfiles_on_failure ;;
+        3) test_always_logs_success ;;
+        4) test_always_logs_failure ;;
+        5) test_rescue_idempotent ;;
+        6) test_rescue_preserves_vm_usability ;;
+        *)
+            echo "Usage: $0 [1-6]..." >&2
+            exit 2
+            ;;
+    esac
+    cleanup_test_vm "${TEST_VMS[$((number - 1))]}"
+}
 
-    # Run all tests
-    test_rescue_executes_on_package_failure
-    test_rescue_cleans_dotfiles_on_failure
-    test_always_logs_success
-    test_always_logs_failure
-    test_rescue_idempotent
-    test_rescue_preserves_vm_usability
+echo -e "${YELLOW}========================================${NC}"
+echo -e "${YELLOW}Ansible Rollback Integration Tests${NC}"
+echo -e "${YELLOW}========================================${NC}"
+echo ""
+echo -e "${YELLOW}⚠️  WARNING: These tests provision real VMs${NC}"
+echo -e "${YELLOW}    Estimated runtime: 15-30 minutes for all six${NC}"
+echo -e "${YELLOW}    Requires: libvirt/KVM, Terraform, Ansible${NC}"
+echo ""
 
-    # Print summary
-    echo -e "\n${YELLOW}========================================${NC}"
-    echo -e "${YELLOW}Test Summary${NC}"
-    echo -e "${YELLOW}========================================${NC}"
-    echo -e "Tests run:    $TESTS_RUN"
-    echo -e "${GREEN}Tests passed: $TESTS_PASSED${NC}"
-    if [ $TESTS_FAILED -gt 0 ]; then
-        echo -e "${RED}Tests failed: $TESTS_FAILED${NC}"
-    else
-        echo -e "Tests failed: $TESTS_FAILED"
-    fi
-
-    # Exit with appropriate code
-    if [ $TESTS_FAILED -gt 0 ]; then
-        exit 1
-    else
-        exit 0
-    fi
+# Run the tests given as arguments, or all of them
+if [ $# -eq 0 ]; then
+    set -- 1 2 3 4 5 6
 fi
+for test_number in "$@"; do
+    run_test "$test_number"
+done
+
+# Print summary
+echo -e "\n${YELLOW}========================================${NC}"
+echo -e "${YELLOW}Test Summary${NC}"
+echo -e "${YELLOW}========================================${NC}"
+echo -e "Tests run:    $TESTS_RUN"
+echo -e "${GREEN}Tests passed: $TESTS_PASSED${NC}"
+echo -e "Tests failed: $TESTS_FAILED"
+
+[ "$TESTS_FAILED" -eq 0 ]
