@@ -1,8 +1,8 @@
 # Session Handoff: Faster VM Provisioning
 
 **Date**: 2026-12-26
-**Issue / PR**: None yet
-**Branch**: `perf/faster-provisioning` (local, not pushed)
+**PRs**: #134 (faster provisioning) and the `fix/keep-existing-vm-on-failure` PR, both drafts
+**Branch**: `perf/faster-provisioning`
 
 ## ✅ Completed Work
 
@@ -42,20 +42,20 @@ Tried and dropped: Terraform `wait_for_lease` gave no gain (guest boot is the li
 
 ## 🚀 Next Session Priorities
 
-1. `provision-vm.sh`: re-running it on an existing VM destroys that VM if Ansible fails
-   (the exit trap runs `terraform destroy` unless `--keep-on-failure` is set)
-2. `destroy-vm.sh`: regenerated inventory loses its `[vms]` header when VMs remain
-3. Repair the three suites that fail on master
+1. Review and merge both draft PRs. They touch different files and merge in any order
+2. Clear the 66 ShellCheck warnings in older test files that fail CI on every PR
+3. `destroy-vm.sh`: regenerated inventory loses its `[vms]` header when VMs remain
+4. Repair the three suites that fail on master
 
 ## 📝 Startup Prompt for Next Session
 
 ```text
 Read CLAUDE.md to understand our workflow, then continue from the provisioning speed work (complete on perf/faster-provisioning).
 
-**Immediate priority**: Stop provision-vm.sh destroying an existing VM when a re-run fails
-**Context**: Provisioning takes about 5 minutes with the December 2026 base image
-**Reference docs**: SESSION_HANDOVER.md, provision-vm.sh (cleanup_on_failure)
+**Immediate priority**: Merge PR #134 and the fix/keep-existing-vm-on-failure PR, then clear old ShellCheck warnings
+**Context**: Provisioning takes about 5 minutes, and failed re-runs no longer destroy existing VMs
+**Reference docs**: SESSION_HANDOVER.md, both PR descriptions
 **Ready state**: Clean working tree, three suites already failing on master
 
-**Expected scope**: Arm the rollback trap only when this run created the VM, test-first
+**Expected scope**: CI green again, with the grep pipe pattern fixed across tests/
 ```
