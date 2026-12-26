@@ -14,7 +14,7 @@ This guide explains how to provision and manage multiple VMs simultaneously, eac
 
 **Doctor Hubert's Setup**: Maintain 4-5 VMs, each working on a different open source repository:
 
-```
+```text
 work-vm-1 → Repository A (e.g., pytest)
 work-vm-2 → Repository B (e.g., django)
 work-vm-3 → Repository C (e.g., ansible)
@@ -23,6 +23,7 @@ work-vm-5 → Repository E (e.g., kubernetes)
 ```
 
 **Benefits**:
+
 - **Complete isolation** - Each VM is independent
 - **No dependency conflicts** - Different Python/Node versions per VM
 - **Clean slate** - Destroy/recreate VMs without affecting others
@@ -66,11 +67,13 @@ sandbox-vm               # Experimental work
 ### How It Works
 
 When you run `./provision-vm.sh <vm-name> ...`, the script automatically:
+
 1. Creates or selects a Terraform workspace named `<vm-name>`
 2. Provisions the VM in that isolated workspace
 3. Existing VMs in other workspaces remain untouched
 
 **Example**:
+
 ```bash
 ./provision-vm.sh vm1 user1 4096 2  # Creates 'vm1' workspace, provisions VM
 ./provision-vm.sh vm2 user2 4096 2  # Creates 'vm2' workspace, provisions VM
@@ -122,6 +125,7 @@ wait
 ```
 
 **Warning**: Parallel provisioning can strain system resources. Monitor with:
+
 ```bash
 # Watch resource usage
 htop
@@ -204,6 +208,7 @@ Host work-vm-2
 ```
 
 Then simply:
+
 ```bash
 ssh work-vm-1
 ssh work-vm-2
@@ -219,6 +224,7 @@ The `vm-ssh.sh` script provides one-command VM access with automatic startup:
 ```
 
 **Features:**
+
 - Automatically starts shut-off VMs
 - Smart IP discovery with retry logic
 - Waits for network initialization and cloud-init
@@ -267,6 +273,7 @@ The `destroy-vm.sh` script handles workspace cleanup automatically:
 ```
 
 **What happens**:
+
 1. Selects the `work-vm-1` Terraform workspace
 2. Destroys all resources in that workspace
 3. Deletes the `work-vm-1` workspace
@@ -274,6 +281,7 @@ The `destroy-vm.sh` script handles workspace cleanup automatically:
 5. Other VMs (work-vm-2, work-vm-3, etc.) remain completely untouched
 
 **Manual destruction** (if needed):
+
 ```bash
 # Switch to VM's workspace
 cd terraform && terraform workspace select work-vm-1
@@ -310,6 +318,7 @@ grep work-vm ansible/inventory.ini
 ### 1. One Repository Per VM
 
 **Pattern**:
+
 ```bash
 # SSH into VM
 ssh -i ~/.ssh/vm_key developer@<work-vm-1-ip>
@@ -323,6 +332,7 @@ cd repo
 ```
 
 **Benefits**:
+
 - No dependency conflicts between projects
 - Clean git history per project
 - Easy to nuke and start fresh
@@ -330,11 +340,13 @@ cd repo
 ### 2. Avoid Shared State
 
 **Don't**:
+
 - Share SSH keys between VMs (use VM-specific deploy keys)
 - Mount shared filesystems across VMs
 - Run services that bind to host network
 
 **Do**:
+
 - Keep each VM completely independent
 - Use Ansible to sync configs if needed
 - Destroy and recreate VMs regularly
@@ -355,6 +367,7 @@ virsh start work-vm-1
 ### 4. Network Isolation
 
 All VMs share the `default` libvirt network (192.168.122.0/24):
+
 - VMs can communicate with each other
 - VMs have internet access via NAT
 - Host can access VMs
@@ -459,7 +472,7 @@ git init && git add . && git commit -m "Initial commit from template"
 
 ### Relationship to dotfiles
 
-```
+```text
 dotfiles/           → Base environment (zsh, git, vim, starship)
                      → Installed automatically during VM provisioning
 
@@ -476,6 +489,7 @@ project-templates/ → Project scaffolding (CI/CD, tooling, structure)
 **Symptom**: Two VMs get the same IP address
 
 **Solution**:
+
 ```bash
 # Restart libvirt network
 sudo virsh net-destroy default
@@ -491,6 +505,7 @@ virsh start work-vm-1
 **Symptom**: Cannot provision new VMs
 
 **Solution**:
+
 ```bash
 # Check libvirt pool space
 virsh pool-info default
@@ -508,6 +523,7 @@ virsh vol-delete old-volume.qcow2 default
 **Symptom**: Cannot SSH into VM after provisioning
 
 **Solutions**:
+
 ```bash
 # 1. Check VM is running
 virsh list --all
@@ -532,6 +548,7 @@ ssh -i ~/.ssh/vm_key developer@<VM_IP> 'sudo systemctl status sshd'
 **Symptom**: `ansible/inventory.ini` doesn't reflect current VMs
 
 **Solution**:
+
 ```bash
 # Regenerate merged inventory
 cd terraform
@@ -591,10 +608,33 @@ nproc
 # Destroy test/sandbox VMs
 ./destroy-vm.sh test-vm
 ./destroy-vm.sh sandbox-vm
+```
 
-# Update base Ubuntu image
-sudo virsh vol-delete ubuntu-22.04-base.qcow2 default
-# Re-download base image (see main README)
+### Updating the Base Image
+
+New VMs provision faster when the base image is recent. Existing VM disks are
+overlays on the image they were created from, so **never delete or overwrite an
+image that is still in use**. Add the newer one alongside it:
+
+```bash
+RELEASE=20261213
+BASE_URL=https://cloud-images.ubuntu.com/releases/jammy/release-$RELEASE
+IMAGE=ubuntu-22.04-server-cloudimg-amd64.img
+
+TARGET=/var/lib/libvirt/images/ubuntu-22.04-base-$RELEASE.qcow2
+
+test ! -e "$TARGET" &&
+    curl -fO "$BASE_URL/$IMAGE" &&
+    curl -fsS "$BASE_URL/SHA256SUMS" | grep " \*$IMAGE\$" | sha256sum -c &&
+    sudo install -m 644 "$IMAGE" "$TARGET" &&
+    sudo virsh pool-refresh default
+```
+
+Then set `base_volume_name` in `terraform/main.tf` to the new filename. Only new
+VMs use it. To see which image a VM depends on:
+
+```bash
+sudo qemu-img info -U /var/lib/libvirt/images/<vm-name>.qcow2 | grep "backing file:"
 ```
 
 ### Monthly Review
@@ -653,6 +693,7 @@ done
 ```
 
 Usage:
+
 ```bash
 chmod +x provision-work-vms.sh
 ./provision-work-vms.sh
@@ -663,6 +704,7 @@ chmod +x provision-work-vms.sh
 ## Summary
 
 **Key Takeaways**:
+
 - ✅ Use descriptive VM names (work-vm-1, work-vm-2, etc.)
 - ✅ One repository per VM for maximum isolation
 - ✅ SSH via VM-specific IPs or SSH config aliases
@@ -671,6 +713,7 @@ chmod +x provision-work-vms.sh
 - ✅ Use `--test-dotfiles` for streamlined provisioning (auto-skips deploy key prompt)
 
 **Next Steps**:
+
 1. Provision your first work VM: `./provision-vm.sh work-vm-1 developer 4096 2 --test-dotfiles /path`
 2. SSH into it: `ssh -i ~/.ssh/vm_key developer@<IP>`
 3. Clone your target repository
