@@ -105,9 +105,9 @@ test_ssh_connection_with_custom_username() {
     echo "[TEST] Waiting for SSH to be ready..."
     local vm_ip
     vm_ip=$(cd "$PROJECT_ROOT/terraform" &&
-        terraform workspace select "$test_vm" 2> /dev/null &&
+        terraform workspace select "$test_vm" > /dev/null 2>&1 &&
         terraform output -raw vm_ip)
-    cd "$PROJECT_ROOT/terraform" && terraform workspace select default 2> /dev/null
+    cd "$PROJECT_ROOT/terraform" && terraform workspace select default > /dev/null 2>&1
 
     local max_wait=60
     local waited=0
@@ -129,7 +129,7 @@ test_ssh_connection_with_custom_username() {
     # Test: Verify SSH connection using extracted username
     local ssh_result
     ssh_result=$(ssh -i ~/.ssh/vm_key -o StrictHostKeyChecking=no \
-        -o ConnectTimeout=5 "$extracted_username@$vm_ip" 'whoami' 2> /dev/null)
+        -o ConnectTimeout=5 "$extracted_username@$vm_ip" 'whoami' 2> /dev/null) || true
     assert_equals "$test_user" "$ssh_result" "SSH should connect as correct user"
 
     # Cleanup
