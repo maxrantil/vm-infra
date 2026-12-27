@@ -13,6 +13,8 @@
 - `ignore_changes` stops a base image change from replacing existing VM disks
 - Docs no longer advise deleting the base image, which existing VMs depend on
 - A failed `provision-vm.sh` re-run no longer destroys a VM that already existed
+- A failed playbook run now exits with an error, so `provision-vm.sh` no longer announces
+  success for a broken VM. New VMs are destroyed on failure unless `--keep-on-failure` is set
 - `destroy-vm.sh` keeps the `[vms]` group when it regenerates the inventory
 - 66 `command | grep -q` races fixed, so CI's ShellCheck passes again
 - `test_inventory_fragments.sh` no longer deletes the real `ansible/inventory.d/*.ini`
@@ -45,19 +47,17 @@ gives each VM its own workspace, and works on a private copy of the playbook.
 
 ## 🚀 Next Session Priorities
 
-1. Review the `fix/report-playbook-failures` PR. A failed playbook currently reports
-   success. With the fix, a new VM whose first run fails is destroyed unless
-   `--keep-on-failure` is set
+No known open work.
 
 ## 📝 Startup Prompt for Next Session
 
 ```text
 Read CLAUDE.md to understand our workflow, then continue from the provisioning speed and safety work (complete, PRs #134, #135, #136).
 
-**Immediate priority**: Review and merge the fix/report-playbook-failures PR
+**Immediate priority**: None, pick the next task with Doctor Hubert
 **Context**: Provisioning takes about 5 minutes, and failed re-runs no longer destroy existing VMs
 **Reference docs**: SESSION_HANDOVER.md, tests/test_playbook_failure_status.sh
 **Ready state**: Clean working tree, all suites passing
 
-**Expected scope**: Decide whether failed new VMs should be destroyed by default
+**Expected scope**: To be agreed for the next task
 ```

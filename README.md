@@ -385,6 +385,9 @@ If provisioning fails, the playbook automatically attempts to:
 - **Delete dotfiles directory** (if cloning was attempted)
 - **Display recovery guidance** with clear next steps
 
+The run then exits with an error, and `provision-vm.sh` destroys a VM it created in that run.
+Pass `--keep-on-failure` to keep it for debugging. VMs that already existed are never destroyed.
+
 ### Recovery Options
 
 When provisioning fails, you have two options:
