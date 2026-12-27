@@ -176,8 +176,10 @@ test_detect_secrets_respects_baseline() {
     fi
 
     # Verify cloud-init/user-data.yaml sudo NOPASSWD is marked as false positive  # pragma: allowlist secret
-    local sudo_is_secret
-    sudo_is_secret=$(jq -r '.results["cloud-init/user-data.yaml"][]? | select(.line_number == 19) | .is_secret' "$PROJECT_ROOT/.secrets.baseline")
+    local sudo_line sudo_is_secret
+    sudo_line=$(grep -n "NOPASSWD" "$PROJECT_ROOT/cloud-init/user-data.yaml" | cut -d: -f1)
+    sudo_is_secret=$(jq -r --argjson line "$sudo_line" \
+        '.results["cloud-init/user-data.yaml"][]? | select(.line_number == $line) | .is_secret' "$PROJECT_ROOT/.secrets.baseline")
 
     if [[ "$sudo_is_secret" == "false" ]]; then
         assert_success "sudo NOPASSWD correctly marked as false positive"

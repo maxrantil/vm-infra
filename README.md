@@ -5,6 +5,7 @@ Automated Ubuntu VM provisioning using Terraform (libvirt) and Ansible.
 ## Overview
 
 This infrastructure automates the setup of Ubuntu 24.04 VMs with:
+
 - Core development tools (zsh, neovim, tmux, git, etc.)
 - Starship prompt and git-delta
 - Personal dotfiles from [maxrantil/dotfiles](https://github.com/maxrantil/dotfiles)
@@ -29,7 +30,7 @@ This document serves as a template for implementing similar features like `--tes
 - **Ansible** - Configuration management
 - **SSH keys**:
   - `vm_key` - For SSH access to VMs
-  - **Deploy keys** - VM-specific GitHub keys (generated automatically)
+  - **Deploy key** - Dedicated GitHub key for the dotfiles repository (see Deploy Key Setup)
 
 ## Quick Start
 
@@ -76,12 +77,11 @@ ansible-playbook -i ansible/inventory.ini ansible/playbook.yml --limit web-vm
 **How it works**: Each VM writes to its own inventory fragment (`ansible/inventory.d/${vm_name}.ini`), which are merged into `ansible/inventory.ini` automatically. Destroying a VM removes its fragment and regenerates the inventory.
 
 That's it! The script will:
+
 1. Create the VM with Terraform
 2. Wait for cloud-init to complete
 3. Run Ansible playbook
-4. Generate VM-specific deploy key
-5. Display deploy key setup instructions
-6. Display SSH connection info
+4. Display SSH connection info
 
 ### Destroy a VM
 
@@ -107,8 +107,9 @@ sudo apt install terraform ansible libvirt-daemon-system qemu-kvm
 # VM access key
 ssh-keygen -t ed25519 -f ~/.ssh/vm_key -C "vm-access"
 
-# Note: Deploy keys for GitHub are generated automatically per-VM
-# See "Deploy Key Setup" section below
+# Deploy key for the dotfiles repository
+# Add the .pub file to GitHub once, see "Deploy Key Setup" below
+ssh-keygen -t ed25519 -f ~/.ssh/dotfiles_deploy_key -N "" -C "dotfiles-deploy"
 ```
 
 ### 3. Create a VM
@@ -116,7 +117,7 @@ ssh-keygen -t ed25519 -f ~/.ssh/vm_key -C "vm-access"
 ```bash
 cd terraform
 terraform init
-terraform apply -var="vm_name=my-vm"
+terraform apply -var="vm_name=my-vm" -var="vm_username=developer"
 ```
 
 The VM IP will be output and automatically added to `ansible/inventory.ini`.
@@ -147,6 +148,7 @@ disk_size = 21474836480  # 20GB in bytes
 ### Cloud-init
 
 Customize `cloud-init/user-data.yaml` for:
+
 - User configuration
 - Package installation
 - Timezone settings
@@ -154,6 +156,7 @@ Customize `cloud-init/user-data.yaml` for:
 ### Ansible Playbook
 
 The playbook (`ansible/playbook.yml`) installs:
+
 - Core packages (git, curl, build-essential, python3)
 - CLI tools (fzf, bat, ripgrep, fd-find, jq, tree, htop)
 - Development tools (neovim, zsh, tmux, starship, git-delta)
@@ -177,6 +180,7 @@ ssh_pub_key_path: "{{ user_home }}/.ssh/custom_key.pub"
 ```
 
 **Available variables** (from `playbook.yml` defaults):
+
 - `user_home` - User home directory (computed from `ansible_user`)
 - `ssh_key_path` - SSH private key destination on VM
 - `ssh_pub_key_path` - SSH public key destination on VM
@@ -213,7 +217,7 @@ ssh -i ~/.ssh/vm_key testuser@<VM_IP>
 ### Test Mode Features
 
 - ✅ Uses local dotfiles (no git push needed)
-- ✅ **Auto-skips deploy key prompt** (no manual "skip" needed)
+- ✅ Needs no GitHub access (dotfiles are copied from your machine)
 - ✅ Validates dotfiles directory exists
 - ✅ Warns if install.sh missing
 - ✅ Converts relative to absolute paths
@@ -258,103 +262,35 @@ The `--test-dotfiles` flag includes automatic security checks:
 
 ## Deploy Key Setup
 
-VMs use repository-specific deploy keys instead of copying your personal SSH keys. This improves security by:
-- **Isolating credentials** - Each VM has a unique key
-- **Enabling revocation** - Revoke single VM key without affecting others
-- **Providing audit trails** - Track which VM accessed repositories
-- **Following least privilege** - Deploy keys are repository-specific
-- **Protecting your account** - Your personal SSH key never leaves your machine
+VMs clone the dotfiles repository with a dedicated deploy key. You create it once on your machine, and the playbook copies it to every VM.
 
-### Automatic Skip in Test Mode
+- **Limited access** - The key only works for the dotfiles repository
+- **Protected account** - Your personal SSH key never leaves your machine
+- **Shared by all VMs** - Revoking it on GitHub cuts off every VM at once
 
-When using `--test-dotfiles` with local dotfiles, the deploy key prompt is **automatically skipped** since GitHub access is not needed (dotfiles are copied directly from your host machine):
+### One-Time Setup
 
-```bash
-./provision-vm.sh test-vm testuser --test-dotfiles ../dotfiles
-# ... provisioning happens ...
-# Deploy key setup automatically skipped (no manual interaction needed)
-```
+1. Create the key:
 
-This smart detection eliminates unnecessary manual steps when testing local dotfiles changes.
-
-### Interactive Setup (Regular Mode)
-
-The provision script includes an **interactive deploy key setup** that pauses after Ansible runs:
-
-```bash
-./provision-vm.sh my-vm developer
-# ... provisioning happens ...
-# Script will pause and display:
-
-========================================
-  📋 DEPLOY KEY SETUP REQUIRED
-========================================
-
-To complete dotfiles installation, add this deploy key to GitHub:
-
-ssh-ed25519 AAAAC3Nza... vm-my-vm-deploy-key
-
-Steps:
-  1. Open: https://github.com/maxrantil/dotfiles/settings/keys
-  2. Click 'Add deploy key'
-  3. Title: my-vm-deploy-key
-  4. Paste the key above
-  5. ✓ Check 'Allow write access' (if needed)
-  6. Click 'Add key'
-
-Would you like to pause here to add the deploy key?
-Press ENTER after adding the key, or type 'skip' to continue without dotfiles:
-```
-
-**Options:**
-- Press **ENTER**: Script will wait for you to add the key, then automatically re-run Ansible to install dotfiles
-- Type **skip**: Continue without dotfiles (you can install them manually later)
-
-### Manual Setup (Alternative)
-
-If you skipped the interactive setup or need to add the key later:
-
-1. Retrieve the deploy key from the VM:
    ```bash
-   ssh -i ~/.ssh/vm_key <username>@<VM_IP> 'cat ~/.ssh/id_ed25519.pub'
+   ssh-keygen -t ed25519 -f ~/.ssh/dotfiles_deploy_key -N "" -C "dotfiles-deploy"
+   cat ~/.ssh/dotfiles_deploy_key.pub
    ```
 
-2. Go to: https://github.com/maxrantil/dotfiles/settings/keys
-3. Click "Add deploy key"
-4. Title: `<vm-name>-deploy-key`
-5. Paste the key
-6. ✓ Check "Allow write access" (only if pushing from VM)
-7. Click "Add key"
+2. Go to: <https://github.com/maxrantil/dotfiles/settings/keys>
+3. Click "Add deploy key" and paste the public key
+4. Leave "Allow write access" unchecked, unless you push from VMs
 
-8. Re-run Ansible to install dotfiles:
+### Key Rotation
+
+1. Delete the old key from the GitHub repository settings
+2. Remove `~/.ssh/dotfiles_deploy_key` and its `.pub` file, then repeat the one-time setup
+3. Re-run Ansible to replace the key on existing VMs:
+
    ```bash
    cd ansible
    ansible-playbook -i inventory.ini playbook.yml
    ```
-
-### Key Rotation
-
-To rotate a deploy key:
-
-```bash
-# 1. Delete old key from GitHub repository settings
-# 2. Remove old key from VM
-ssh -i ~/.ssh/vm_key <username>@<VM_IP> "rm ~/.ssh/id_ed25519*"
-
-# 3. Re-run Ansible to generate new key
-cd ansible
-ansible-playbook -i inventory.ini playbook.yml
-
-# 4. Add new deploy key to GitHub (follow steps above)
-```
-
-### Security Benefits
-
-- **VM compromise ≠ GitHub account compromise**
-- **Independent key revocation** per VM
-- **No credential proliferation**
-- **Audit trail** of repository access
-- **Reduced blast radius** of security incidents
 
 ## SSH Access
 
@@ -379,7 +315,7 @@ ssh -i ~/.ssh/vm_key <username>@<VM_IP>
 
 ## Directory Structure
 
-```
+```text
 vm-infrastructure/
 ├── terraform/
 │   ├── main.tf           # Main Terraform configuration
@@ -444,6 +380,7 @@ The Ansible playbook includes automatic error handling and rollback mechanisms:
 ### Automatic Rollback on Failure
 
 If provisioning fails, the playbook automatically attempts to:
+
 - **Remove partially installed packages** (if tracked)
 - **Delete dotfiles directory** (if cloning was attempted)
 - **Display recovery guidance** with clear next steps
@@ -452,13 +389,15 @@ If provisioning fails, the playbook automatically attempts to:
 
 When provisioning fails, you have two options:
 
-**Option 1: Destroy and Recreate (Recommended)**
+#### Option 1: Destroy and Recreate (Recommended)
+
 ```bash
 ./destroy-vm.sh <vm-name>
-./provision-vm.sh <vm-name>
+./provision-vm.sh <vm-name> <username>
 ```
 
-**Option 2: Fix and Re-run**
+#### Option 2: Fix and Re-run
+
 ```bash
 # Fix the underlying issue, then:
 cd ansible
@@ -496,12 +435,14 @@ cd tests
 ```
 
 **Requirements**:
+
 - libvirt/KVM running
 - Terraform and Ansible installed
 - SSH key at `~/.ssh/vm_key`
-- Sufficient disk space for test VMs (6 VMs × 20GB)
+- About 5GB of free disk space and 2GB of memory (one VM runs at a time)
 
 **What happens**:
+
 - Provisions real VMs using Terraform
 - Runs Ansible playbook with injected failures
 - Validates rollback behavior
@@ -512,20 +453,11 @@ cd tests
 Run individual tests for faster iteration:
 
 ```bash
-# Test 2 only (git clone failure rescue)
-./test_rollback_integration_test2_only.sh
+# Any test by number (see the list above)
+./test_rollback_integration.sh 2
 
-# Test 3 only (success logging)
-./test_rollback_integration_test3_only.sh
-
-# Test 4 only (failure logging)
-./test_rollback_integration_test4_only.sh
-
-# Test 5 only (idempotency)
-./test_rollback_integration_test5_only.sh
-
-# Test 6 only (VM usability)
-./test_rollback_integration_test6_only.sh
+# Several tests in one run
+./test_rollback_integration.sh 1 4
 ```
 
 **Runtime**: 2-5 minutes per isolated test
@@ -534,9 +466,9 @@ Run individual tests for faster iteration:
 
 The integration tests use these patterns:
 
-1. **Playbook Mutation** - Temporarily injects failures into `playbook.yml` (e.g., invalid package names, broken git URLs)
+1. **Playbook Mutation** - Injects failures into a private copy of the playbook (e.g., invalid package names, broken git URLs)
 2. **Real VM Provisioning** - Creates actual VMs using Terraform to test against real infrastructure
-3. **Automatic Restoration** - Restores original playbook after each test using bash traps
+3. **Isolation** - Each VM gets its own Terraform workspace, and the project's playbook and logs are never modified
 4. **Cleanup on Exit** - Destroys test VMs even on interruption (Ctrl+C) or failure
 5. **Output Validation** - Checks Ansible output, log files, and VM state for expected behavior
 
@@ -547,6 +479,7 @@ The integration tests use these patterns:
 **Symptom**: Test VMs remain after test failure
 
 **Solution**:
+
 ```bash
 # List test VMs
 virsh list --all | grep "test-vm-"
@@ -567,6 +500,7 @@ sudo virsh vol-delete <volume-name> default
 **Cause**: Network issues or slow VM startup
 
 **Solution**:
+
 ```bash
 # Check VM console
 virsh console test-vm-<name>
@@ -587,6 +521,7 @@ sudo cloud-init status
 **Cause**: Trap didn't execute or backup file missing
 
 **Solution**:
+
 ```bash
 # Check for backup file
 ls -la /tmp/playbook-backup-*
@@ -602,20 +537,22 @@ mv /tmp/playbook-backup-<PID> ansible/playbook.yml
 
 **Symptom**: Terraform fails with volume creation errors
 
-**Cause**: Not enough space for 6 test VMs
+**Cause**: Not enough space for a test VM (they run one at a time)
 
 **Solution**:
+
 ```bash
 # Check available space
 virsh pool-info default
 
-# Run tests individually instead of full suite
-./test_rollback_integration_test2_only.sh  # Uses 1 VM at a time
+# Free space by removing VMs you no longer need
+./destroy-vm.sh <vm-name>
 ```
 
 ### CI/CD Integration
 
 Integration tests are **not** run automatically in CI/CD due to resource requirements (real VMs). Run them manually before major releases or after changes to:
+
 - Ansible playbook structure
 - Error handling logic
 - Rollback mechanisms
@@ -628,13 +565,15 @@ Integration tests are **not** run automatically in CI/CD due to resource require
 #### 1. libvirt Connection Failed
 
 **Error**:
-```
+
+```text
 Error: error connecting to libvirt: Failed to connect socket to '/var/run/libvirt/libvirt-sock'
 ```
 
 **Cause**: libvirt daemon not running or user lacks permissions
 
 **Solutions**:
+
 ```bash
 # Start libvirt
 sudo systemctl start libvirtd
@@ -653,13 +592,15 @@ virsh list --all
 #### 2. SSH Key Permission Error
 
 **Error**:
-```
+
+```text
 ERROR: SSH key /home/user/.ssh/id_ed25519 has insecure permissions (644)
 ```
 
 **Cause**: SSH key file permissions too permissive
 
 **Solution**:
+
 ```bash
 chmod 600 ~/.ssh/id_ed25519
 chmod 644 ~/.ssh/id_ed25519.pub
@@ -670,13 +611,15 @@ chmod 644 ~/.ssh/id_ed25519.pub
 #### 3. Terraform Provider Not Found
 
 **Error**:
-```
+
+```text
 Error: Failed to query available provider packages
 ```
 
 **Cause**: Terraform libvirt provider not installed
 
 **Solution**:
+
 ```bash
 # Terraform will download on first run
 terraform -chdir=terraform init
@@ -690,13 +633,15 @@ terraform -chdir=terraform init -upgrade
 #### 4. VM Already Exists
 
 **Error**:
-```
+
+```text
 Error: error creating libvirt domain: virError(Code=9, Domain=20)
 ```
 
 **Cause**: VM with same name already exists
 
 **Solution**:
+
 ```bash
 # List existing VMs
 virsh list --all
@@ -714,13 +659,15 @@ virsh undefine <vm-name>
 #### 5. Ansible Inventory Not Generated
 
 **Error**:
-```
+
+```text
 ERROR! Ansible could not read inventory file: ansible/inventory.ini
 ```
 
 **Cause**: Terraform didn't complete successfully
 
 **Solution**:
+
 ```bash
 # Check Terraform state
 terraform -chdir=terraform show
@@ -729,7 +676,7 @@ terraform -chdir=terraform show
 terraform -chdir=terraform output -raw ansible_inventory > ansible/inventory.ini
 
 # Or re-run provision script
-./provision-vm.sh <vm-name>
+./provision-vm.sh <vm-name> <username>
 ```
 
 ---
@@ -741,6 +688,7 @@ terraform -chdir=terraform output -raw ansible_inventory > ansible/inventory.ini
 **Cause**: Cloud-init taking too long or failed
 
 **Solution**:
+
 ```bash
 # Check VM console
 virsh console <vm-name>
@@ -760,15 +708,17 @@ sudo cat /var/log/cloud-init.log
 #### 7. Dotfiles Clone Failed
 
 **Error**:
-```
+
+```text
 fatal: could not read from remote repository
 ```
 
-**Cause**: SSH deploy key not added to GitHub
+**Cause**: The dotfiles deploy key is missing or not added to GitHub
 
 **Solution**:
-1. Check Ansible output for deploy key public key
-2. Add key to GitHub: https://github.com/maxrantil/dotfiles/settings/keys
+
+1. Show the public key: `cat ~/.ssh/dotfiles_deploy_key.pub`
+2. Add it to GitHub: <https://github.com/maxrantil/dotfiles/settings/keys>
 3. Re-run Ansible: `ansible-playbook -i ansible/inventory.ini ansible/playbook.yml`
 
 ---
@@ -776,13 +726,15 @@ fatal: could not read from remote repository
 #### 8. Disk Space Full
 
 **Error**:
-```
+
+```text
 Error: error creating libvirt volume: virError(Code=1, Domain=18)
 ```
 
 **Cause**: Insufficient disk space in libvirt pool
 
 **Solution**:
+
 ```bash
 # Check pool space
 virsh pool-info default
@@ -802,18 +754,21 @@ terraform -chdir=terraform apply -var="vm_name=<vm-name>" -var="disk_size=107374
 ### Logs and Debugging
 
 **Terraform Logs**:
+
 ```bash
 # Enable debug logging
 TF_LOG=DEBUG terraform -chdir=terraform apply
 ```
 
 **Ansible Logs**:
+
 ```bash
 # Verbose output
 ansible-playbook -i ansible/inventory.ini ansible/playbook.yml -vvv
 ```
 
 **VM Console Access**:
+
 ```bash
 # Connect to VM console
 virsh console <vm-name>
@@ -821,6 +776,7 @@ virsh console <vm-name>
 ```
 
 **SSH Access**:
+
 ```bash
 # SSH to VM (after provisioning) - use vm-ssh.sh for automatic username detection
 ./vm-ssh.sh <vm-name>
@@ -834,6 +790,7 @@ ssh <username>@$(virsh domifaddr <vm-name> | awk '/192/ {print $4}' | cut -d/ -f
 ### Getting Help
 
 If issues persist:
+
 1. Check logs in `terraform/` and `ansible/` directories
 2. Verify all prerequisites installed (see Prerequisites section)
 3. Open GitHub issue with:
@@ -849,18 +806,21 @@ If issues persist:
 **Issue**: The terraform-provider-libvirt has a race condition bug where `libvirt_cloudinit_disk` resources fail with "Storage volume not found" errors when the VM domain tries to reference the cloudinit ISO before it's fully uploaded.
 
 **Error Message**:
-```
+
+```text
 Error: can't retrieve volume /var/lib/libvirt/images/<vm-name>-cloudinit.iso;<UUID>:
 Storage volume not found: no storage vol with matching key
 ```
 
 **Upstream Tracking**:
+
 - GitHub Issue: [dmacvicar/terraform-provider-libvirt#973](https://github.com/dmacvicar/terraform-provider-libvirt/issues/973)
 - Affected Versions: 0.7.x - 0.8.3 (current)
 
 **Root Cause**: The provider generates random UUID suffixes for cloudinit volumes, but the domain creation races with ISO upload, causing lookup failures.
 
 **Our Workaround**: Manual ISO creation using `genisoimage` bypasses the provider's cloudinit_disk resource entirely:
+
 - `terraform/create-cloudinit-iso.sh` - Generates cloud-init ISO manually
 - `terraform/main.tf` - Uses `null_resource` + `libvirt_volume` instead of `libvirt_cloudinit_disk`
 - This approach eliminates the race condition and UUID suffix issues

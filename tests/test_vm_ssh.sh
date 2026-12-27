@@ -71,9 +71,8 @@ test_username_failure() {
     echo "Test 2: Error handling for non-existent VM"
 
     # Test: Attempt to get username for non-existent VM
-    local exit_code
-    get_vm_username "nonexistent-vm-$$" > /dev/null 2>&1
-    exit_code=$?
+    local exit_code=0
+    get_vm_username "nonexistent-vm-$$" > /dev/null 2>&1 || exit_code=$?
 
     # Assert: Function returns non-zero exit code
     assert_failure "$exit_code" "Should fail for non-existent VM"
@@ -106,9 +105,9 @@ test_ssh_connection_with_custom_username() {
     echo "[TEST] Waiting for SSH to be ready..."
     local vm_ip
     vm_ip=$(cd "$PROJECT_ROOT/terraform" &&
-        terraform workspace select "$test_vm" 2> /dev/null &&
+        terraform workspace select "$test_vm" > /dev/null 2>&1 &&
         terraform output -raw vm_ip)
-    cd "$PROJECT_ROOT/terraform" && terraform workspace select default 2> /dev/null
+    cd "$PROJECT_ROOT/terraform" && terraform workspace select default > /dev/null 2>&1
 
     local max_wait=60
     local waited=0
@@ -130,7 +129,7 @@ test_ssh_connection_with_custom_username() {
     # Test: Verify SSH connection using extracted username
     local ssh_result
     ssh_result=$(ssh -i ~/.ssh/vm_key -o StrictHostKeyChecking=no \
-        -o ConnectTimeout=5 "$extracted_username@$vm_ip" 'whoami' 2> /dev/null)
+        -o ConnectTimeout=5 "$extracted_username@$vm_ip" 'whoami' 2> /dev/null) || true
     assert_equals "$test_user" "$ssh_result" "SSH should connect as correct user"
 
     # Cleanup
@@ -179,15 +178,14 @@ test_invalid_vm_name() {
     echo "Test 5: Invalid VM name rejection (security)"
 
     # Test: Path traversal attempt
-    local exit_code
-    get_vm_username "../../../etc/passwd" > /dev/null 2>&1
-    exit_code=$?
+    local exit_code=0
+    get_vm_username "../../../etc/passwd" > /dev/null 2>&1 || exit_code=$?
 
     assert_failure "$exit_code" "Should reject path traversal attempt"
 
     # Test: Invalid characters (space not allowed)
-    get_vm_username "test vm" > /dev/null 2>&1
-    exit_code=$?
+    exit_code=0
+    get_vm_username "test vm" > /dev/null 2>&1 || exit_code=$?
 
     assert_failure "$exit_code" "Should reject VM name with spaces"
 }

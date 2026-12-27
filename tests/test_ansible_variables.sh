@@ -22,18 +22,18 @@ PLAYBOOK_PATH="$PROJECT_ROOT/ansible/playbook.yml"
 # Test helper functions
 pass() {
     echo -e "${GREEN}✓${NC} $1"
-    ((TESTS_PASSED++))
+    ((++TESTS_PASSED))
 }
 
 fail() {
     echo -e "${RED}✗${NC} $1"
     echo -e "  ${RED}Expected:${NC} $2"
     echo -e "  ${RED}Got:${NC} $3"
-    ((TESTS_FAILED++))
+    ((++TESTS_FAILED))
 }
 
 test_start() {
-    ((TESTS_RUN++))
+    ((++TESTS_RUN))
     echo -e "\n${YELLOW}Test $TESTS_RUN:${NC} $1"
 }
 
@@ -135,7 +135,7 @@ test_copy_tasks_use_variables() {
 
     # Check private key copy task
     local priv_key_line
-    priv_key_line=$(grep -A5 "Copy GitHub SSH private key" "$PLAYBOOK_PATH" | grep "dest:")
+    priv_key_line=$(grep -A5 "Copy dotfiles deploy key (private)" "$PLAYBOOK_PATH" | grep "dest:")
 
     if grep -q "ssh_key_path" <<< "$priv_key_line"; then
         : # variable found
@@ -148,7 +148,7 @@ test_copy_tasks_use_variables() {
 
     # Check public key copy task
     local pub_key_line
-    pub_key_line=$(grep -A5 "Copy GitHub SSH public key" "$PLAYBOOK_PATH" | grep "dest:")
+    pub_key_line=$(grep -A5 "Copy dotfiles deploy key (public)" "$PLAYBOOK_PATH" | grep "dest:")
 
     if grep -q "ssh_pub_key_path" <<< "$pub_key_line"; then
         : # variable found

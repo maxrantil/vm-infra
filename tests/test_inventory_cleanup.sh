@@ -86,6 +86,8 @@ assert_file_not_contains() {
     fi
 }
 
+PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
 # Setup test environment
 setup() {
     TEST_DIR=$(mktemp -d)
@@ -99,23 +101,23 @@ teardown() {
     fi
 }
 
-# Simulate destroy-vm.sh cleanup logic
-simulate_destroy_cleanup() {
+# Run the real destroy-vm.sh in the test directory, with a stand-in terraform
+destroy_vm() {
     local vm_name="$1"
-    local test_dir="$2"
 
-    # Remove fragment
-    local fragment="$test_dir/ansible/inventory.d/${vm_name}.ini"
-    if [ -f "$fragment" ]; then
-        rm -f "$fragment"
-    fi
+    mkdir -p "$TEST_DIR/bin" "$TEST_DIR/terraform"
+    cp "$PROJECT_ROOT/destroy-vm.sh" "$TEST_DIR/"
+    cat > "$TEST_DIR/bin/terraform" << EOF
+#!/bin/bash
+case "\$1 \$2" in
+    "workspace list") printf '* default\n  %s\n' "$vm_name" ;;
+    "show "*) printf '"vm_name" = "%s"\n"vm_username" = "mr"\n' "$vm_name" ;;
+esac
+EOF
+    chmod +x "$TEST_DIR/bin/terraform"
 
-    # Regenerate inventory
-    if ls "$test_dir/ansible/inventory.d"/*.ini 1> /dev/null 2>&1; then
-        cat "$test_dir/ansible/inventory.d"/*.ini > "$test_dir/ansible/inventory.ini"
-    else
-        echo "[vms]" > "$test_dir/ansible/inventory.ini"
-    fi
+    PATH="$TEST_DIR/bin:$PATH" "$TEST_DIR/destroy-vm.sh" "$vm_name" <<< "y" > "$TEST_DIR/destroy.log" 2>&1 ||
+        cat "$TEST_DIR/destroy.log"
 }
 
 # Test 1: Destroy removes fragment
@@ -127,18 +129,15 @@ test_destroy_removes_fragment() {
 
     # Create two fragments
     cat > "$TEST_DIR/ansible/inventory.d/vm1.ini" << EOF
-[vms]
 192.168.122.100 ansible_user=mr vm_name=vm1
 EOF
 
     cat > "$TEST_DIR/ansible/inventory.d/vm2.ini" << EOF
-[vms]
 192.168.122.101 ansible_user=mr vm_name=vm2
 EOF
 
-    # Simulate destroy of vm1
-    # Currently FAILING because destroy-vm.sh doesn't have cleanup logic
-    simulate_destroy_cleanup "vm1" "$TEST_DIR"
+    # Destroy vm1
+    destroy_vm "vm1"
 
     # Verify vm1.ini is removed
     assert_file_not_exists "$TEST_DIR/ansible/inventory.d/vm1.ini" \
@@ -156,12 +155,10 @@ test_destroy_regenerates_inventory() {
 
     # Create two fragments
     cat > "$TEST_DIR/ansible/inventory.d/vm1.ini" << EOF
-[vms]
 192.168.122.100 ansible_user=mr vm_name=vm1
 EOF
 
     cat > "$TEST_DIR/ansible/inventory.d/vm2.ini" << EOF
-[vms]
 192.168.122.101 ansible_user=mr vm_name=vm2
 EOF
 
@@ -169,7 +166,7 @@ EOF
     cat "$TEST_DIR/ansible/inventory.d"/*.ini > "$TEST_DIR/ansible/inventory.ini"
 
     # Destroy vm1
-    simulate_destroy_cleanup "vm1" "$TEST_DIR"
+    destroy_vm "vm1"
 
     # Verify inventory no longer contains vm1
     assert_file_not_contains "$TEST_DIR/ansible/inventory.ini" "vm_name=vm1" \
@@ -178,6 +175,10 @@ EOF
     # Verify inventory still contains vm2
     assert_file_contains "$TEST_DIR/ansible/inventory.ini" "vm_name=vm2" \
         "Inventory should still contain remaining VM"
+
+    # Fragments have no group header, so regeneration must write it
+    assert_equals "[vms]" "$(head -1 "$TEST_DIR/ansible/inventory.ini")" \
+        "Regenerated inventory should keep the [vms] group"
 
     teardown
 }
@@ -191,12 +192,11 @@ test_destroy_last_vm_creates_empty_inventory() {
 
     # Create single fragment
     cat > "$TEST_DIR/ansible/inventory.d/vm-only.ini" << EOF
-[vms]
 192.168.122.100 ansible_user=mr vm_name=vm-only
 EOF
 
     # Destroy the only VM
-    simulate_destroy_cleanup "vm-only" "$TEST_DIR"
+    destroy_vm "vm-only"
 
     # Verify fragment removed
     assert_file_not_exists "$TEST_DIR/ansible/inventory.d/vm-only.ini" \
@@ -224,7 +224,6 @@ test_destroy_preserves_other_fragments() {
     # Create three fragments
     for i in {1..3}; do
         cat > "$TEST_DIR/ansible/inventory.d/vm${i}.ini" << EOF
-[vms]
 192.168.122.$((99 + i)) ansible_user=mr vm_name=vm${i}
 EOF
     done
@@ -233,7 +232,7 @@ EOF
     cat "$TEST_DIR/ansible/inventory.d"/*.ini > "$TEST_DIR/ansible/inventory.ini"
 
     # Destroy vm2 (middle VM)
-    simulate_destroy_cleanup "vm2" "$TEST_DIR"
+    destroy_vm "vm2"
 
     # Verify vm2 fragment removed
     assert_file_not_exists "$TEST_DIR/ansible/inventory.d/vm2.ini" \
@@ -257,7 +256,7 @@ EOF
 # Run all tests
 main() {
     echo "========================================="
-    echo "Inventory Cleanup Tests (RED Phase)"
+    echo "Inventory Cleanup Tests"
     echo "Issue #5: Multi-VM Inventory Support"
     echo "========================================="
 
