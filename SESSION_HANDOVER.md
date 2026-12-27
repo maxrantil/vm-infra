@@ -1,8 +1,9 @@
 # Session Handoff: Faster Provisioning and Safer Re-runs
 
-**Date**: 2026-12-26
-**PRs**: #136 (ShellCheck), #134 (faster provisioning), #135 (keep existing VMs on failure)
-**Branch**: `master`, once #135 is merged
+**Date**: 2026-12-27
+**PRs**: #136 (ShellCheck), #134 (faster provisioning), #135 (keep existing VMs on failure), #137
+(inventory group and test repairs), #138 (report failed playbook runs)
+**Branch**: `master`
 
 ## ✅ Completed Work
 
@@ -38,6 +39,7 @@ Tried and dropped: Terraform `wait_for_lease` gave no gain (guest boot is the li
 **Tests**: All suites pass locally, including the four that used to fail.
 `test_rollback_integration.sh` runs again after repairs: it now sets the username,
 gives each VM its own workspace, and works on a private copy of the playbook.
+`test_vm_ssh.sh` is repaired too. Both suites pass on real VMs.
 
 ### Agent Validation Status
 
@@ -52,12 +54,12 @@ No known open work.
 ## 📝 Startup Prompt for Next Session
 
 ```text
-Read CLAUDE.md to understand our workflow, then continue from the provisioning speed and safety work (complete, PRs #134, #135, #136).
+Read CLAUDE.md to understand our workflow, then continue from the provisioning speed and safety work (complete, PRs #134 to #138).
 
 **Immediate priority**: None, pick the next task with Doctor Hubert
-**Context**: Provisioning takes about 5 minutes, and failed re-runs no longer destroy existing VMs
+**Context**: Provisioning takes about 5 minutes, and failed runs are reported as failures without destroying existing VMs
 **Reference docs**: SESSION_HANDOVER.md, tests/test_playbook_failure_status.sh
-**Ready state**: Clean working tree, all suites passing
+**Ready state**: Clean master, all suites passing
 
 **Expected scope**: To be agreed for the next task
 ```
