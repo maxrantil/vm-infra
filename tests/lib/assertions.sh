@@ -29,16 +29,16 @@ assert_equals() {
     local actual="$2"
     local message="${3:-Values should be equal}"
 
-    ((TESTS_RUN++))
+    ((++TESTS_RUN))
     if [ "$expected" = "$actual" ]; then
         echo -e "${GREEN}  ✓${NC} $message"
-        ((TESTS_PASSED++))
+        ((++TESTS_PASSED))
         return 0
     else
         echo -e "${RED}  ✗${NC} $message"
         echo -e "${RED}    Expected: '$expected'${NC}"
         echo -e "${RED}    Actual:   '$actual'${NC}"
-        ((TESTS_FAILED++))
+        ((++TESTS_FAILED))
         return 1
     fi
 }
@@ -60,15 +60,15 @@ assert_not_equals() {
     local value2="$2"
     local message="${3:-Values should not be equal}"
 
-    ((TESTS_RUN++))
+    ((++TESTS_RUN))
     if [ "$value1" != "$value2" ]; then
         echo -e "${GREEN}  ✓${NC} $message"
-        ((TESTS_PASSED++))
+        ((++TESTS_PASSED))
         return 0
     else
         echo -e "${RED}  ✗${NC} $message"
         echo -e "${RED}    Both values: '$value1'${NC}"
-        ((TESTS_FAILED++))
+        ((++TESTS_FAILED))
         return 1
     fi
 }
@@ -88,15 +88,15 @@ assert_empty() {
     local value="$1"
     local message="${2:-Value should be empty}"
 
-    ((TESTS_RUN++))
+    ((++TESTS_RUN))
     if [ -z "$value" ]; then
         echo -e "${GREEN}  ✓${NC} $message"
-        ((TESTS_PASSED++))
+        ((++TESTS_PASSED))
         return 0
     else
         echo -e "${RED}  ✗${NC} $message"
         echo -e "${RED}    Value: '$value'${NC}"
-        ((TESTS_FAILED++))
+        ((++TESTS_FAILED))
         return 1
     fi
 }
@@ -116,14 +116,14 @@ assert_not_empty() {
     local value="$1"
     local message="${2:-Value should not be empty}"
 
-    ((TESTS_RUN++))
+    ((++TESTS_RUN))
     if [ -n "$value" ]; then
         echo -e "${GREEN}  ✓${NC} $message"
-        ((TESTS_PASSED++))
+        ((++TESTS_PASSED))
         return 0
     else
         echo -e "${RED}  ✗${NC} $message"
-        ((TESTS_FAILED++))
+        ((++TESTS_FAILED))
         return 1
     fi
 }
@@ -161,15 +161,15 @@ assert_failure() {
     local exit_code="$1"
     local message="${2:-Command should fail (exit non-zero)}"
 
-    ((TESTS_RUN++))
+    ((++TESTS_RUN))
     if [ "$exit_code" -ne 0 ]; then
         echo -e "${GREEN}  ✓${NC} $message"
-        ((TESTS_PASSED++))
+        ((++TESTS_PASSED))
         return 0
     else
         echo -e "${RED}  ✗${NC} $message"
         echo -e "${RED}    Exit code: $exit_code (expected non-zero)${NC}"
-        ((TESTS_FAILED++))
+        ((++TESTS_FAILED))
         return 1
     fi
 }
@@ -195,12 +195,17 @@ provision_test_vm() {
 
     echo -e "${YELLOW}[TEST] Provisioning VM: $vm_name (user: $username)${NC}"
 
+    # Destroy the VM even if a later assertion aborts the suite
+    register_cleanup_on_exit "$vm_name"
+
     # Use --test-dotfiles to use local dotfiles and bypass GitHub deploy key prompt
     # Use --minimal-test to skip heavy packages (LibreWolf, etc.) for faster testing
     # This makes tests fully automated and faster
     # TEMPORARY: Show output for debugging
     if SKIP_WHITELIST_CHECK=1 "$PROJECT_ROOT/provision-vm.sh" \
         "$vm_name" "$username" "$memory" "$vcpus" --test-dotfiles /home/mqx/workspace/dotfiles --minimal-test; then
+        # provision-vm.sh leaves the VM's workspace selected; tests start from default
+        terraform -chdir="$PROJECT_ROOT/terraform" workspace select default > /dev/null
         echo -e "${GREEN}[TEST] VM provisioned successfully${NC}"
         return 0
     else

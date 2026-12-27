@@ -38,11 +38,7 @@ cleanup_registered_vms() {
         echo "========================================="
 
         for vm in "${CLEANUP_VMS[@]}"; do
-            if echo "y" | "$PROJECT_ROOT/destroy-vm.sh" "$vm" > /dev/null 2>&1; then
-                echo "✓ Cleaned up VM: $vm"
-            else
-                echo "⚠ Failed to cleanup VM: $vm (may need manual cleanup)"
-            fi
+            cleanup_test_vm "$vm" || true
         done
     fi
 }

@@ -71,9 +71,8 @@ test_username_failure() {
     echo "Test 2: Error handling for non-existent VM"
 
     # Test: Attempt to get username for non-existent VM
-    local exit_code
-    get_vm_username "nonexistent-vm-$$" > /dev/null 2>&1
-    exit_code=$?
+    local exit_code=0
+    get_vm_username "nonexistent-vm-$$" > /dev/null 2>&1 || exit_code=$?
 
     # Assert: Function returns non-zero exit code
     assert_failure "$exit_code" "Should fail for non-existent VM"
@@ -179,15 +178,14 @@ test_invalid_vm_name() {
     echo "Test 5: Invalid VM name rejection (security)"
 
     # Test: Path traversal attempt
-    local exit_code
-    get_vm_username "../../../etc/passwd" > /dev/null 2>&1
-    exit_code=$?
+    local exit_code=0
+    get_vm_username "../../../etc/passwd" > /dev/null 2>&1 || exit_code=$?
 
     assert_failure "$exit_code" "Should reject path traversal attempt"
 
     # Test: Invalid characters (space not allowed)
-    get_vm_username "test vm" > /dev/null 2>&1
-    exit_code=$?
+    exit_code=0
+    get_vm_username "test vm" > /dev/null 2>&1 || exit_code=$?
 
     assert_failure "$exit_code" "Should reject VM name with spaces"
 }
