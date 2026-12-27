@@ -271,8 +271,6 @@ test_rescue_executes_on_package_failure() {
     fi
 
     # Run Ansible playbook (expect package failure, but rescue should handle it)
-    # Note: Ansible returns exit code 0 when rescue block successfully handles errors
-    # We verify rescue execution through output messages and logs, not exit codes
     run_ansible_playbook "$vm_name" "$vm_ip" "$ansible_output" > /dev/null
 
     # Verify rescue block executed (look for "Rollback" in output)
@@ -333,7 +331,6 @@ test_rescue_cleans_dotfiles_on_failure() {
     fi
 
     # Run Ansible playbook (expect git clone failure, but rescue should handle it)
-    # Note: Ansible returns exit code 0 when rescue block successfully handles errors
     run_ansible_playbook "$vm_name" "$vm_ip" "$ansible_output" > /dev/null
 
     # Verify rescue block executed (look for "Rollback" in output)
@@ -574,8 +571,11 @@ test_always_logs_failure() {
     local ansible_exit_code
     ansible_exit_code=$(run_ansible_playbook "$vm_name" "$vm_ip" "$ansible_output")
 
-    # Note: With rescue block, Ansible returns 0 even on failure
-    # We verify failure through provisioning.log content, not exit code
+    if [[ $ansible_exit_code -eq 0 ]]; then
+        fail "Failed run reported success" "Non-zero exit code" "Exit code 0"
+        rm -f "$ansible_output"
+        return
+    fi
 
     # Verify provisioning.log exists
     local log_file="$WORK_ANSIBLE_DIR/provisioning.log"
@@ -682,9 +682,9 @@ test_rescue_idempotent() {
         return
     fi
 
-    # Verify second run succeeded (exit code 0)
-    if [[ $ansible_exit_code -ne 0 ]]; then
-        fail "Second run failed unexpectedly" "Exit code 0" "Exit code $ansible_exit_code"
+    # Verify the second run still reports the failure
+    if [[ $ansible_exit_code -eq 0 ]]; then
+        fail "Second run hid the failure" "Non-zero exit code" "Exit code 0"
         echo "Second run output:" >&2
         cat "$ansible_output2" >&2
         rm -f "$ansible_output1" "$ansible_output2"

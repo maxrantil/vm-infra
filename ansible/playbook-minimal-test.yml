@@ -166,7 +166,7 @@
 
               1. RECOMMENDED: Destroy and recreate the VM
                  ./destroy-vm.sh {{ ansible_hostname }}
-                 ./provision-vm.sh {{ ansible_hostname }}
+                 ./provision-vm.sh {{ ansible_hostname }} {{ ansible_user }}
 
               2. ALTERNATIVE: Manually fix the issue and re-run Ansible
                  cd ansible
@@ -175,6 +175,11 @@
               3. Check the error messages above for specific failure details
 
               ═══════════════════════════════════════════════════════════════
+
+        # rescue marks the failure as handled, which would report success
+        - name: Report the failed run as an error
+          fail:
+            msg: "Provisioning failed at: {{ ansible_failed_task.name }}"
 
       always:
         - name: Log provisioning result
