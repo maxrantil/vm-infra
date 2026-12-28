@@ -34,9 +34,13 @@
 - `pr-validation.yml` runs again when a draft is marked ready, so the handoff check is not skipped
 - Three test scripts accept full module names. `test_playbook_failure_status.sh` also failed to notice
   a missing error report, because the undefined `ansible_user` made the run fail anyway; fixed
-- The six test scripts that read the playbook pass. They do not run in CI
+- `test_playbook_edits.sh` checks the edits that `test_rollback_integration.sh` makes to the playbook.
+  Renaming `yes` to `true` had broken two of them; fixed
+- The seven test scripts that read the playbook without a VM pass. They do not run in CI.
+  `test_rollback_integration.sh` needs real VMs and was not run for this change
 - **Not tested on a real VM yet**
-- code-quality-analyzer: pending
+- code-quality-analyzer: 4.3/5 for code, 4.3/5 for security; 3.0/5 for tests and 4.2/5 for documentation,
+  to be scored again after the fixes above
 
 ## 📊 Measurements (2 GB, 2 vCPU VM)
 
@@ -54,7 +58,7 @@ Tried and dropped: Terraform `wait_for_lease` gave no gain (guest boot is the li
 
 ## 🎯 Current Project State
 
-**Tests**: All suites pass locally, including the four that used to fail.
+**Tests** (`master`, before PR #142): All suites pass locally, including the four that used to fail.
 `test_rollback_integration.sh` runs again after repairs: it now sets the username,
 gives each VM its own workspace, and works on a private copy of the playbook.
 `test_vm_ssh.sh` is repaired too. Both suites pass on real VMs.
@@ -81,7 +85,7 @@ Read CLAUDE.md to understand our workflow, then continue from the provisioning s
 **Immediate priority**: Test PR #142 on a new VM if that is approved, then merge it if approved
 **Context**: Provisioning takes about 5 minutes, and failed runs are reported as failures without destroying existing VMs
 **Reference docs**: SESSION_HANDOVER.md, tests/test_playbook_failure_status.sh
-**Ready state**: Clean master, all suites passing
+**Ready state**: Clean master; PR #142 open, its tests without a VM pass, the VM tests have not run
 
 **Expected scope**: To be agreed for the next task
 ```

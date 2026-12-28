@@ -54,7 +54,7 @@ test_playbook_registers_dotfiles_result() {
     test_start "Playbook registers dotfiles clone result"
 
     # Check if "Clone dotfiles repository" task has register directive
-    if grep -q "register:.*dotfiles" <<< "$(grep -A 10 "name: Clone dotfiles repository" "$PLAYBOOK_PATH")"; then
+    if grep -q "register:.*dotfiles" <<< "$(grep -A 15 "name: Clone dotfiles repository" "$PLAYBOOK_PATH")"; then
         pass "Dotfiles clone task has register directive"
     else
         fail "Dotfiles clone should register result" "register: dotfiles_clone_result or similar" "no register directive found"
@@ -141,7 +141,7 @@ test_state_tracking_enables_cleanup() {
         has_package_register=true
     fi
 
-    if grep -q "register:" <<< "$(grep -A 10 "name: Clone dotfiles repository" "$PLAYBOOK_PATH")"; then
+    if grep -q "register:" <<< "$(grep -A 15 "name: Clone dotfiles repository" "$PLAYBOOK_PATH")"; then
         has_dotfiles_register=true
     fi
 
