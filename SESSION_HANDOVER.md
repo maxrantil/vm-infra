@@ -39,8 +39,8 @@
 - The seven test scripts that read the playbook without a VM pass. They do not run in CI.
   `test_rollback_integration.sh` needs real VMs and was not run for this change
 - **Not tested on a real VM yet**
-- code-quality-analyzer: 4.3/5 for code, 4.3/5 for security; 3.0/5 for tests and 4.2/5 for documentation,
-  to be scored again after the fixes above
+- code-quality-analyzer: 4.4/5 for code, 4.3/5 for security, 4.2/5 for tests (first 3.0/5) and
+  4.6/5 for documentation (first 4.2/5)
 
 ## 📊 Measurements (2 GB, 2 vCPU VM)
 
