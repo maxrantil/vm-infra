@@ -18,5 +18,6 @@ jobs:
     uses: maxrantil/.github/.github/workflows/terraform-validate-reusable.yml@master
     with:
       working-directory: 'terraform'
-      terraform-version: 'latest'
+      # Not 'latest': HashiCorp's build system was attacked on 2026-12-05 (HCSEC-2026-64)
+      terraform-version: '1.17.3'
       run-plan: false
