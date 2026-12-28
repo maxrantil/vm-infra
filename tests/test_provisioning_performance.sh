@@ -25,11 +25,17 @@ import sys
 
 import yaml
 
+
+def short_names(task):
+    """Return the task with module names such as ansible.builtin.copy shortened to copy."""
+    return {key.rpartition(".")[2]: value for key, value in task.items()}
+
+
 with open(sys.argv[1]) as playbook:
     block = yaml.safe_load(playbook)[0]["tasks"][0]
 
-tasks = block["block"]
-always = block["always"]
+tasks = [short_names(task) for task in block["block"]]
+always = [short_names(task) for task in block["always"]]
 names = [task["name"] for task in tasks]
 apt = [task["apt"] for task in tasks if "apt" in task]
 installs = [args for args in apt if "name" in args]

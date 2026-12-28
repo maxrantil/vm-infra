@@ -3,7 +3,7 @@
 ---
 - name: Configure Ubuntu VMs
   hosts: all
-  become: yes
+  become: true
 
   vars:
     # User and home directory configuration
@@ -34,9 +34,10 @@
     tmux_plugins_dir: "{{ user_home }}/.tmux/plugins/tpm"
 
   tasks:
-    - block:
+    - name: Provision the VM
+      block:
         - name: Check if this VM was already provisioned
-          stat:
+          ansible.builtin.stat:
             path: "{{ dotfiles_dir }}/.install_complete"
           register: provisioned
 
@@ -45,34 +46,35 @@
         # that protection is suspended here and restored in the always section.
         # VMs that were already provisioned may hold user data and keep it.
         - name: Relax dpkg fsync during provisioning
-          copy:
+          ansible.builtin.copy:
             dest: /etc/dpkg/dpkg.cfg.d/vm-infra-unsafe-io
             content: "force-unsafe-io\n"
             mode: '0644'
           when: not provisioned.stat.exists
 
         # dpkg still syncs its own database, costing thousands of disk flushes.
-        - name: Suspend disk flushes during provisioning
-          command: mount -o remount,barrier=0 /
+        - name: Suspend disk flushes during provisioning  # noqa: command-instead-of-module
+          ansible.builtin.command: mount -o remount,barrier=0 /
           changed_when: false
           when: not provisioned.stat.exists
 
         # Install Claude Code CLI
         # Runs in the background during the apt tasks; awaited before dotfiles setup
         - name: Check if Claude Code is installed
-          stat:
+          ansible.builtin.stat:
             path: "{{ user_home }}/.local/bin/claude"
           register: claude_installed
 
         - name: Download Claude Code installer
-          get_url:
+          ansible.builtin.get_url:
             url: https://claude.ai/install.sh
             dest: /tmp/claude-install.sh
             mode: '0755'
           when: not claude_installed.stat.exists
 
         - name: Install Claude Code
-          shell: /tmp/claude-install.sh
+          ansible.builtin.command: /tmp/claude-install.sh
+          become: true
           become_user: "{{ ansible_user }}"
           args:
             creates: "{{ user_home }}/.local/bin/claude"
@@ -89,19 +91,19 @@
         # is pinned by fingerprint; it matches both repo.librewolf.net/pubkey.gpg
         # and the key in Debian's extrepo-data (repos/debian/librewolf.yaml).
         - name: Create apt keyrings directory
-          file:
+          ansible.builtin.file:
             path: /etc/apt/keyrings
             state: directory
             mode: '0755'
 
         - name: Download LibreWolf repository signing key
-          get_url:
+          ansible.builtin.get_url:
             url: https://repo.librewolf.net/pubkey.gpg
             dest: /etc/apt/keyrings/librewolf.asc
             mode: '0644'
 
         - name: Verify LibreWolf signing key fingerprint
-          shell: >-
+          ansible.builtin.shell: >-
             set -o pipefail &&
             gpg --show-keys --with-colons /etc/apt/keyrings/librewolf.asc
             | awk -F: '/^fpr/ {print $10; exit}'
@@ -112,7 +114,7 @@
           failed_when: librewolf_key_fpr.stdout != librewolf_key_fingerprint
 
         - name: Add LibreWolf apt repository
-          copy:
+          ansible.builtin.copy:
             dest: /etc/apt/sources.list.d/librewolf.sources
             mode: '0644'
             content: |
@@ -124,12 +126,12 @@
               Signed-By: /etc/apt/keyrings/librewolf.asc
 
         - name: Ensure system is up to date
-          apt:
-            update_cache: yes
+          ansible.builtin.apt:
+            update_cache: true
             upgrade: dist
 
         - name: Install core packages
-          apt:
+          ansible.builtin.apt:
             name:
               # Core tools
               - git
@@ -177,93 +179,106 @@
 
         # yq needs to be installed manually (not in Ubuntu repos with good version)
         - name: Install yq
-          get_url:
+          ansible.builtin.get_url:
             url: https://github.com/mikefarah/yq/releases/latest/download/yq_linux_amd64
             dest: /usr/local/bin/yq
             mode: '0755'
 
         # fd is installed as fdfind on Ubuntu, create symlink
         - name: Create fd symlink
-          file:
+          ansible.builtin.file:
             src: /usr/bin/fdfind
             dest: /usr/local/bin/fd
             state: link
 
         # bat is installed as batcat on Ubuntu, create symlink
         - name: Create bat symlink
-          file:
+          ansible.builtin.file:
             src: /usr/bin/batcat
             dest: /usr/local/bin/bat
             state: link
 
         # Install git-delta for better diffs
-        - name: Get latest git-delta release URL
-          shell: curl -s https://api.github.com/repos/dandavison/delta/releases/latest | grep "browser_download_url.*x86_64-unknown-linux-gnu.tar.gz" | cut -d '"' -f 4
+        - name: Get latest git-delta release URL  # noqa: command-instead-of-module
+          ansible.builtin.shell: >-
+            set -o pipefail &&
+            curl -s https://api.github.com/repos/dandavison/delta/releases/latest
+            | grep "browser_download_url.*x86_64-unknown-linux-gnu.tar.gz"
+            | cut -d '"' -f 4
+          args:
+            executable: /bin/bash
           register: delta_url
           changed_when: false
 
         - name: Install git-delta
-          get_url:
+          ansible.builtin.get_url:
             url: "{{ delta_url.stdout }}"
             dest: /tmp/delta.tar.gz
             mode: '0644'
 
         - name: Extract git-delta
-          unarchive:
+          ansible.builtin.unarchive:
             src: /tmp/delta.tar.gz
             dest: /tmp/
-            remote_src: yes
+            remote_src: true
 
         - name: Move delta binary to /usr/local/bin
-          shell: |
+          ansible.builtin.shell: |
             find /tmp -name delta -type f -executable -exec mv {} /usr/local/bin/delta \;
             chmod +x /usr/local/bin/delta
           args:
             creates: /usr/local/bin/delta
 
         # Install lf (terminal file manager)
-        - name: Get latest lf release URL
-          shell: curl -s https://api.github.com/repos/gokcehan/lf/releases/latest | grep "browser_download_url.*linux-amd64.tar.gz" | cut -d '"' -f 4
+        - name: Get latest lf release URL  # noqa: command-instead-of-module
+          ansible.builtin.shell: >-
+            set -o pipefail &&
+            curl -s https://api.github.com/repos/gokcehan/lf/releases/latest
+            | grep "browser_download_url.*linux-amd64.tar.gz"
+            | cut -d '"' -f 4
+          args:
+            executable: /bin/bash
           register: lf_url
           changed_when: false
 
         - name: Install lf
-          get_url:
+          ansible.builtin.get_url:
             url: "{{ lf_url.stdout }}"
             dest: /tmp/lf.tar.gz
             mode: '0644'
 
         - name: Extract lf
-          unarchive:
+          ansible.builtin.unarchive:
             src: /tmp/lf.tar.gz
             dest: /tmp/
-            remote_src: yes
+            remote_src: true
 
         - name: Move lf binary to /usr/local/bin
-          command: mv /tmp/lf /usr/local/bin/lf
+          ansible.builtin.command: mv /tmp/lf /usr/local/bin/lf
           args:
             creates: /usr/local/bin/lf
 
         - name: Set lf executable permissions
-          file:
+          ansible.builtin.file:
             path: /usr/local/bin/lf
             mode: '0755'
 
         # Install starship prompt
         - name: Download starship installer
-          get_url:
+          ansible.builtin.get_url:
             url: https://starship.rs/install.sh
             dest: /tmp/starship-install.sh
             mode: '0755'
 
         - name: Install starship
-          shell: /tmp/starship-install.sh -y
+          ansible.builtin.command: /tmp/starship-install.sh -y
           args:
             creates: /usr/local/bin/starship
 
         - name: Wait for Claude Code installation
-          async_status:
+          ansible.builtin.async_status:
             jid: "{{ claude_install_job.ansible_job_id }}"
+          become: true
           become_user: "{{ ansible_user }}"
           register: claude_install_result
           until: claude_install_result.finished
@@ -272,13 +287,13 @@
           when: not claude_installed.stat.exists
 
         - name: Change default shell to zsh for user
-          user:
+          ansible.builtin.user:
             name: "{{ ansible_user }}"
             shell: /usr/bin/zsh
 
         # Setup SSH for git operations
         - name: Create .ssh directory for user
-          file:
+          ansible.builtin.file:
             path: "{{ ssh_dir }}"
             state: directory
             owner: "{{ ansible_user }}"
@@ -288,7 +303,7 @@
         # Copy pre-generated dotfiles deploy key from host to VM
         # The key at ~/.ssh/dotfiles_deploy_key should already be added to GitHub
         - name: Copy dotfiles deploy key (private)
-          copy:
+          ansible.builtin.copy:
             src: "{{ dotfiles_deploy_key_src }}"
             dest: "{{ ssh_key_path }}"
             owner: "{{ ansible_user }}"
@@ -296,7 +311,7 @@
             mode: '0600'
 
         - name: Copy dotfiles deploy key (public)
-          copy:
+          ansible.builtin.copy:
             src: "{{ dotfiles_deploy_key_pub_src }}"
             dest: "{{ ssh_pub_key_path }}"
             owner: "{{ ansible_user }}"
@@ -304,46 +319,50 @@
             mode: '0644'
 
         - name: Add GitHub to known hosts
-          known_hosts:
+          ansible.builtin.known_hosts:
             name: github.com
             key: "{{ lookup('pipe', 'ssh-keyscan -t rsa github.com') }}"
             path: "{{ ssh_dir }}/known_hosts"
             state: present
+          become: true
           become_user: "{{ ansible_user }}"
 
         # Copy local dotfiles (if --test-dotfiles flag used)
         - name: Copy local dotfiles from host to VM
-          synchronize:
+          ansible.posix.synchronize:
             src: "{{ dotfiles_local_path }}/"
             dest: "{{ dotfiles_dir }}"
-            delete: no
-            recursive: yes
+            delete: false
+            recursive: true
+          become: true
           become_user: "{{ ansible_user }}"
           when: dotfiles_local_path is defined and dotfiles_local_path != ''
           register: dotfiles_copy_result
 
         # Clone dotfiles repository (if NOT using local dotfiles)
         # CVE-4: Git shallow clone to limit history exposure (CVSS 7.5)
-        - name: Clone dotfiles repository
-          git:
+        - name: Clone dotfiles repository  # noqa: latest[git]
+          ansible.builtin.git:
             repo: "{{ dotfiles_repo }}"
             dest: "{{ dotfiles_dir }}"
-            clone: yes
-            update: yes
+            clone: true
+            update: true
             depth: 1
+          become: true
           become_user: "{{ ansible_user }}"
           when: dotfiles_local_path is not defined or dotfiles_local_path == ''
           register: dotfiles_clone_result
 
         # Run dotfiles install script
         - name: Run dotfiles install script
-          command: "{{ dotfiles_dir }}/install.sh"
+          ansible.builtin.command: "{{ dotfiles_dir }}/install.sh"
+          become: true
           become_user: "{{ ansible_user }}"
           args:
             creates: "{{ dotfiles_dir }}/.install_complete"
 
         - name: Mark dotfiles installation as complete
-          file:
+          ansible.builtin.file:
             path: "{{ dotfiles_dir }}/.install_complete"
             state: touch
             owner: "{{ ansible_user }}"
@@ -352,7 +371,7 @@
 
         # Create nvim directories
         - name: Create nvim undo directory
-          file:
+          ansible.builtin.file:
             path: "{{ nvim_undo_dir }}"
             state: directory
             owner: "{{ ansible_user }}"
@@ -360,7 +379,7 @@
             mode: '0700'
 
         - name: Create nvim autoload directory
-          file:
+          ansible.builtin.file:
             path: "{{ nvim_autoload_dir }}"
             state: directory
             owner: "{{ ansible_user }}"
@@ -369,12 +388,13 @@
 
         # Install vim-plug for neovim
         - name: Install vim-plug for neovim
-          get_url:
+          ansible.builtin.get_url:
             url: https://raw.githubusercontent.com/junegunn/vim-plug/master/plug.vim
             dest: "{{ nvim_autoload_dir }}/plug.vim"
             owner: "{{ ansible_user }}"
             group: "{{ ansible_user }}"
             mode: '0644'
+          become: true
           become_user: "{{ ansible_user }}"
 
         # Install tmux plugin manager (TPM)
@@ -385,42 +405,43 @@
         # Solution: Override GIT_CONFIG_GLOBAL to bypass URL rewriting for this clone
         # TODO (Phase 2): Update dotfiles/.gitconfig to only rewrite user repos
         #                 [url "git@github.com:maxrantil/"] insteadOf = https://github.com/maxrantil/
-        - name: Clone TPM (tmux plugin manager)
-          command: "git clone https://github.com/tmux-plugins/tpm {{ tmux_plugins_dir }}"
+        - name: Clone TPM (tmux plugin manager)  # noqa: command-instead-of-module
+          ansible.builtin.command: "git clone https://github.com/tmux-plugins/tpm {{ tmux_plugins_dir }}"
           environment:
             GIT_CONFIG_GLOBAL: /dev/null
           args:
             creates: "{{ tmux_plugins_dir }}/.git"
+          become: true
           become_user: "{{ ansible_user }}"
 
         - name: Configure SSH to disable password auth
-          lineinfile:
+          ansible.builtin.lineinfile:
             path: /etc/ssh/sshd_config
             regexp: '^#?PasswordAuthentication'
             line: 'PasswordAuthentication no'
-          notify: restart ssh
+          notify: Restart ssh
 
       rescue:
         # State-tracked rollback: Only cleanup if the task was attempted and failed
         # package_install_result is set via 'register:' directive in main tasks
-        - name: Rollback - Remove partially installed packages
-          apt:
-            autoremove: yes  # Remove orphaned dependencies
-            purge: yes       # Remove configuration files
+        - name: Rollback - Remove partially installed packages  # noqa: ignore-errors
+          ansible.builtin.apt:
+            autoremove: true  # Remove orphaned dependencies
+            purge: true       # Remove configuration files
           when: package_install_result is defined and package_install_result is failed
-          ignore_errors: yes
+          ignore_errors: true
 
         # State-tracked rollback: Cleanup dotfiles if clone was attempted
         # dotfiles_clone_result is set via 'register:' directive in main tasks
-        - name: Rollback - Remove dotfiles directory
-          file:
+        - name: Rollback - Remove dotfiles directory  # noqa: ignore-errors
+          ansible.builtin.file:
             path: "{{ dotfiles_dir }}"
             state: absent
           when: dotfiles_clone_result is defined
-          ignore_errors: yes  # Continue even if directory doesn't exist
+          ignore_errors: true  # Continue even if directory doesn't exist
 
         - name: Report failure and recovery guidance
-          debug:
+          ansible.builtin.debug:
             msg: |
               ═══════════════════════════════════════════════════════════════
               ⚠️  PROVISIONING FAILED - VM in Partially Configured State  ⚠️
@@ -446,27 +467,27 @@
 
         # rescue marks the failure as handled, which would report success
         - name: Report the failed run as an error
-          fail:
+          ansible.builtin.fail:
             msg: "Provisioning failed at: {{ ansible_failed_task.name }}"
 
       always:
         - name: Restore dpkg fsync
-          file:
+          ansible.builtin.file:
             path: /etc/dpkg/dpkg.cfg.d/vm-infra-unsafe-io
             state: absent
 
-        - name: Restore disk flushes
-          command: mount -o remount,barrier=1 /
+        - name: Restore disk flushes  # noqa: command-instead-of-module
+          ansible.builtin.command: mount -o remount,barrier=1 /
           changed_when: false
 
         - name: Flush package files to disk
-          command: sync
+          ansible.builtin.command: sync
           changed_when: false
 
         - name: Log provisioning result
           delegate_to: localhost
-          become: no
-          copy:
+          become: false
+          ansible.builtin.copy:
             content: |
               {{ ansible_date_time.iso8601 }}: Provisioning {{ 'FAILED' if ansible_failed_task is defined else 'COMPLETED' }} for {{ ansible_hostname }}
               {% if ansible_failed_task is defined %}
@@ -476,7 +497,7 @@
             mode: '0600'
 
   handlers:
-    - name: restart ssh
-      service:
+    - name: Restart ssh
+      ansible.builtin.service:
         name: ssh
         state: restarted

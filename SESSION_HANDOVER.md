@@ -20,12 +20,23 @@
 - 66 `command | grep -q` races fixed, so CI's ShellCheck passes again
 - `test_inventory_fragments.sh` no longer deletes the real `ansible/inventory.d/*.ini`
 
-## 🔄 In Progress: Issue #140, PR #141 (2026-12-28)
+## 🔄 In Progress: Issue #140, PR #NN (2026-12-28)
 
-- `ansible-validation.yml` calls the shared workflow at `@master`, because `@main` does not exist
-- `terraform-validation.yml` installs Terraform 1.17.3 instead of the latest version
-- The two Ansible checks fail in this pull request, because they run again and find existing problems
-- Reviewed by code-quality-analyzer: 4.7/5 for code, 4.2/5 for security, 4.6/5 for documentation
+- PR #141 was merged: the Ansible checks run again, and Terraform is pinned to 1.17.3
+- `ansible/requirements.yml` lists `ansible.posix`, which the shared workflow installs since
+  `maxrantil/.github` PR #64
+- `playbook.yml` passes ansible-lint (86 findings before). Almost all changes are full module names,
+  `true`/`false` and `become: true` next to `become_user`. A comparison of the parsed playbooks shows
+  four changed commands: two installers run without a shell, and the two release lookups use `pipefail`
+- `noqa` comments on eight tasks mark deliberate choices: remounting without touching `/etc/fstab`, the newest
+  dotfiles, a clone without the user's git config, two release lookups with `curl`, and a rollback
+  that continues after errors
+- `pr-validation.yml` runs again when a draft is marked ready, so the handoff check is not skipped
+- Three test scripts accept full module names. `test_playbook_failure_status.sh` also failed to notice
+  a missing error report, because the undefined `ansible_user` made the run fail anyway; fixed
+- The six test scripts that read the playbook pass. They do not run in CI
+- **Not tested on a real VM yet**
+- code-quality-analyzer: pending
 
 ## 📊 Measurements (2 GB, 2 vCPU VM)
 
@@ -56,10 +67,8 @@ gives each VM its own workspace, and works on a private copy of the playbook.
 
 ## 🚀 Next Session Priorities
 
-1. Merge PR #141 with the owner's approval
-2. Make the Ansible checks pass. The shared workflow in `maxrantil/.github` has to install the
-   `ansible.posix` collection first. After that ansible-lint 26.11.1 reports 86 problems in
-   `ansible/playbook.yml`, and yamllint reports lines over 80 characters
+1. Provision a new VM from this branch, with Doctor Hubert's approval, before PR #NN is merged
+2. Merge PR #NN with the owner's approval, which completes issue #140
 3. Update the pinned Terraform version now and then. It was pinned after the attack on HashiCorp's
    build system on 2026-12-05 (HCSEC-2026-64). On 2026-12-15 HashiCorp reported that all its
    published releases are authentic and that it found no evidence of stolen signing keys
@@ -69,7 +78,7 @@ gives each VM its own workspace, and works on a private copy of the playbook.
 ```text
 Read CLAUDE.md to understand our workflow, then continue from the provisioning speed and safety work (complete, PRs #134 to #138).
 
-**Immediate priority**: Merge PR #141 if approved, then ask Doctor Hubert whether to make the Ansible checks pass
+**Immediate priority**: Test PR #NN on a new VM if that is approved, then merge it if approved
 **Context**: Provisioning takes about 5 minutes, and failed runs are reported as failures without destroying existing VMs
 **Reference docs**: SESSION_HANDOVER.md, tests/test_playbook_failure_status.sh
 **Ready state**: Clean master, all suites passing

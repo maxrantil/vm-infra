@@ -21,12 +21,15 @@ with open(sys.argv[1]) as playbook:
 
 
 def is_safe(task):
-    return "debug" in task or "fail" in task or task["name"] == "Log provisioning result"
+    modules = {key.rpartition(".")[2] for key in task}
+    return bool(modules & {"debug", "fail"}) or task["name"] == "Log provisioning result"
 
 
 play = {
     "hosts": "localhost",
     "connection": "local",
+    # The recovery message uses it; undefined, it would fail and hide a missing error report
+    "vars": {"ansible_user": "tester"},
     "tasks": [
         {
             "block": [{"name": "Broken step", "command": "false"}],
