@@ -20,7 +20,7 @@
 - 66 `command | grep -q` races fixed, so CI's ShellCheck passes again
 - `test_inventory_fragments.sh` no longer deletes the real `ansible/inventory.d/*.ini`
 
-## 🔄 In Progress: Issue #140, PR #NN (2026-12-28)
+## 🔄 In Progress: Issue #140, PR #142 (2026-12-28)
 
 - PR #141 was merged: the Ansible checks run again, and Terraform is pinned to 1.17.3
 - `ansible/requirements.yml` lists `ansible.posix`, which the shared workflow installs since
@@ -67,8 +67,8 @@ gives each VM its own workspace, and works on a private copy of the playbook.
 
 ## 🚀 Next Session Priorities
 
-1. Provision a new VM from this branch, with Doctor Hubert's approval, before PR #NN is merged
-2. Merge PR #NN with the owner's approval, which completes issue #140
+1. Provision a new VM from this branch, with Doctor Hubert's approval, before PR #142 is merged
+2. Merge PR #142 with the owner's approval, which completes issue #140
 3. Update the pinned Terraform version now and then. It was pinned after the attack on HashiCorp's
    build system on 2026-12-05 (HCSEC-2026-64). On 2026-12-15 HashiCorp reported that all its
    published releases are authentic and that it found no evidence of stolen signing keys
@@ -78,7 +78,7 @@ gives each VM its own workspace, and works on a private copy of the playbook.
 ```text
 Read CLAUDE.md to understand our workflow, then continue from the provisioning speed and safety work (complete, PRs #134 to #138).
 
-**Immediate priority**: Test PR #NN on a new VM if that is approved, then merge it if approved
+**Immediate priority**: Test PR #142 on a new VM if that is approved, then merge it if approved
 **Context**: Provisioning takes about 5 minutes, and failed runs are reported as failures without destroying existing VMs
 **Reference docs**: SESSION_HANDOVER.md, tests/test_playbook_failure_status.sh
 **Ready state**: Clean master, all suites passing
