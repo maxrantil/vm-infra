@@ -18,7 +18,7 @@
   success for a broken VM. New VMs are destroyed on failure unless `--keep-on-failure` is set
 - `destroy-vm.sh` keeps the `[vms]` group when it regenerates the inventory
 - 66 `command | grep -q` races fixed, so CI's ShellCheck passes again
-- Issue #140, PR #NN: `ansible-validation.yml` calls the shared workflow at `@master`, because `@main` does
+- Issue #140, PR #141: `ansible-validation.yml` calls the shared workflow at `@master`, because `@main` does
   not exist, and `terraform-validation.yml` installs Terraform 1.17.3 instead of the latest version
 - `test_inventory_fragments.sh` no longer deletes the real `ansible/inventory.d/*.ini`
 
@@ -51,7 +51,7 @@ gives each VM its own workspace, and works on a private copy of the playbook.
 
 ## 🚀 Next Session Priorities
 
-1. Merge PR #NN with the owner's approval
+1. Merge PR #141 with the owner's approval
 2. Make the Ansible checks pass. The shared workflow in `maxrantil/.github` has to install the
    `ansible.posix` collection first. After that ansible-lint 26.11.1 reports 86 problems in
    `ansible/playbook.yml`, and yamllint reports lines over 80 characters
@@ -63,7 +63,7 @@ gives each VM its own workspace, and works on a private copy of the playbook.
 ```text
 Read CLAUDE.md to understand our workflow, then continue from the provisioning speed and safety work (complete, PRs #134 to #138).
 
-**Immediate priority**: Merge PR #NN if approved, then ask Doctor Hubert whether to make the Ansible checks pass
+**Immediate priority**: Merge PR #141 if approved, then ask Doctor Hubert whether to make the Ansible checks pass
 **Context**: Provisioning takes about 5 minutes, and failed runs are reported as failures without destroying existing VMs
 **Reference docs**: SESSION_HANDOVER.md, tests/test_playbook_failure_status.sh
 **Ready state**: Clean master, all suites passing
