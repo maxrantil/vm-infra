@@ -18,5 +18,6 @@ jobs:
     uses: maxrantil/.github/.github/workflows/terraform-validate-reusable.yml@master
     with:
       working-directory: 'terraform'
-      terraform-version: 'latest'
+      # A fixed version, so that a new release is only used after a deliberate update
+      terraform-version: '1.17.3'
       run-plan: false

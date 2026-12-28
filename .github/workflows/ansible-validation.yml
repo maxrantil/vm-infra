@@ -10,7 +10,7 @@ on:
 jobs:
   ansible-lint:
     name: Ansible Linting and Syntax Check
-    uses: maxrantil/.github/.github/workflows/ansible-lint-reusable.yml@main
+    uses: maxrantil/.github/.github/workflows/ansible-lint-reusable.yml@master
     with:
       working-directory: 'ansible'
       playbook-path: 'playbook.yml'
