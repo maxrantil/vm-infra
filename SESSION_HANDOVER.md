@@ -18,9 +18,14 @@
   success for a broken VM. New VMs are destroyed on failure unless `--keep-on-failure` is set
 - `destroy-vm.sh` keeps the `[vms]` group when it regenerates the inventory
 - 66 `command | grep -q` races fixed, so CI's ShellCheck passes again
-- Issue #140, PR #141: `ansible-validation.yml` calls the shared workflow at `@master`, because `@main` does
-  not exist, and `terraform-validation.yml` installs Terraform 1.17.3 instead of the latest version
 - `test_inventory_fragments.sh` no longer deletes the real `ansible/inventory.d/*.ini`
+
+## 🔄 In Progress: Issue #140, PR #141 (2026-12-28)
+
+- `ansible-validation.yml` calls the shared workflow at `@master`, because `@main` does not exist
+- `terraform-validation.yml` installs Terraform 1.17.3 instead of the latest version
+- The two Ansible checks fail in this pull request, because they run again and find existing problems
+- Reviewed by code-quality-analyzer: 4.7/5 for code, 4.2/5 for security
 
 ## 📊 Measurements (2 GB, 2 vCPU VM)
 
@@ -55,8 +60,9 @@ gives each VM its own workspace, and works on a private copy of the playbook.
 2. Make the Ansible checks pass. The shared workflow in `maxrantil/.github` has to install the
    `ansible.posix` collection first. After that ansible-lint 26.11.1 reports 86 problems in
    `ansible/playbook.yml`, and yamllint reports lines over 80 characters
-3. Go back to newer Terraform versions when HashiCorp has confirmed that its signing keys are safe
-   (HCSEC-2026-64)
+3. Update the pinned Terraform version now and then. It was pinned after the attack on HashiCorp's
+   build system on 2026-12-05 (HCSEC-2026-64). On 2026-12-15 HashiCorp reported that all its
+   published releases are authentic and that it found no evidence of stolen signing keys
 
 ## 📝 Startup Prompt for Next Session
 
