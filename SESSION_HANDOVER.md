@@ -78,8 +78,9 @@ Tried and dropped: Terraform `wait_for_lease` gave no gain (guest boot is the li
 ## 🎯 Current Project State
 
 **Tests**: The scripts that need no VM, `test_rollback_integration.sh`, `test_vm_ssh.sh` and the setup of a new
-VM have passed since PR #142. `test-cloudinit.sh` is broken: it does not set the required `vm_username`, and with
-one supplied it stops after the first check, still reports success and can leave its VM behind.
+VM have passed since PR #142.
+`test-cloudinit.sh` was removed (PR #NN): it could not run, and with a username supplied it reported success after
+the first of nine checks. `test_vm_ssh.sh` and the setup of a VM cover cloud-init, SSH login and sudo.
 `test_rollback_integration.sh` runs again after repairs: it now sets the username,
 gives each VM its own workspace, and works on a private copy of the playbook.
 `test_vm_ssh.sh` is repaired too.
@@ -104,8 +105,7 @@ PR #144:
 
 ## 🚀 Next Session Priorities
 
-1. Decide whether to repair or delete `test-cloudinit.sh`. `test_vm_ssh.sh` and the setup of a VM cover most of it
-2. Update the pinned Terraform version now and then. It was pinned after the attack on HashiCorp's
+1. Update the pinned Terraform version now and then. It was pinned after the attack on HashiCorp's
    build system on 2026-12-05 (HCSEC-2026-64). On 2026-12-15 HashiCorp reported that all its
    published releases are authentic and that it found no evidence of stolen signing keys
 
@@ -114,10 +114,10 @@ PR #144:
 ```text
 Read CLAUDE.md to understand our workflow, then continue from PR #144 (the Terraform lock file is committed).
 
-**Immediate priority**: Decide whether to repair or delete `test-cloudinit.sh` (about 30 minutes)
+**Immediate priority**: None is open. Ask Doctor Hubert for the next task, or check for a newer Terraform version (about 30 minutes)
 **Context**: Provisioning takes about 5 minutes, and failed runs are reported as failures without destroying existing VMs
-**Reference docs**: SESSION_HANDOVER.md, test-cloudinit.sh, tests/test_vm_ssh.sh
+**Reference docs**: SESSION_HANDOVER.md, README.md
 **Ready state**: Clean master; CI passes, and so do the rollback and SSH tests on real VMs
 
-**Expected scope**: `test-cloudinit.sh` is gone, or runs all its checks, fails when one fails and deletes its VM
+**Expected scope**: The next task, or the pinned Terraform version updated and tested on a VM
 ```
