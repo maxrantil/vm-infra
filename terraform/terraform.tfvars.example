@@ -4,7 +4,7 @@
 vm_name = "my-dev-vm"
 memory = 4096          # MB
 vcpus = 2
-disk_size = 21474836480  # 20GB in bytes
+disk_size = 21474836480  # 20GB in bytes, new VMs only
 
 # Optional: override SSH key location
 # ssh_public_key_file = "~/.ssh/custom_key.pub"
