@@ -35,7 +35,7 @@ case "$1 ${2:-}" in
     "output -raw") echo "192.0.2.10" ;;
 esac
 EOF
-printf '#!/bin/bash\nexit 1\n' > "$SANDBOX/bin/ansible-playbook"
+printf '#!/bin/bash\necho "$*" >> "$SANDBOX/ansible.log"\nexit 1\n' > "$SANDBOX/bin/ansible-playbook"
 printf '#!/bin/bash\nexit 0\n' | tee "$SANDBOX/bin/ssh" "$SANDBOX/bin/virsh" "$SANDBOX/bin/sudo" > /dev/null
 chmod +x "$SANDBOX"/bin/*
 
@@ -43,8 +43,9 @@ chmod +x "$SANDBOX"/bin/*
 expect_after_failure() {
     local scenario="$1" expected="$2" actual=kept status=0
     : > "$SANDBOX/terraform.log"
+    : > "$SANDBOX/ansible.log"
     SCENARIO="$scenario" HOME="$SANDBOX/home" PATH="$SANDBOX/bin:$PATH" \
-        "$SANDBOX/project/provision-vm.sh" test-vm tester 1 1 \
+        "$SANDBOX/project/provision-vm.sh" test-vm tester 1 1 "${@:3}" \
         > "$SANDBOX/output.log" 2>&1 < /dev/null || status=$?
 
     if grep -q '^destroy' "$SANDBOX/terraform.log"; then
@@ -65,5 +66,22 @@ expect_after_failure empty_workspace destroyed
 expect_after_failure existing_vm kept
 expect_after_failure leftover_disk kept
 expect_after_failure unreadable_state kept
+
+# Work in the VM's dotfiles may only be overwritten on request
+expect_overwrite() {
+    local expected="$1" actual=no
+    ! grep -q 'dotfiles_overwrite=true' "$SANDBOX/ansible.log" || actual=yes
+    if [ "$actual" = "$expected" ]; then
+        echo "✓ overwrites dotfiles: $expected"
+    else
+        echo "✗ overwrites dotfiles: expected $expected, got $actual"
+        TESTS_FAILED=$((TESTS_FAILED + 1))
+    fi
+}
+
+expect_after_failure existing_vm kept
+expect_overwrite no
+expect_after_failure existing_vm kept --overwrite-dotfiles
+expect_overwrite yes
 
 [ "$TESTS_FAILED" -eq 0 ]
