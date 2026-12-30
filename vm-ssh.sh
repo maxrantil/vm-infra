@@ -55,7 +55,7 @@ list_vms() {
 #
 # Side Effects:
 #   - Temporarily switches terraform workspace (always restored via trap)
-#   - Takes ~1.0s due to terraform operations (acceptable for convenience script)
+#   - Takes ~1.5s due to terraform operations (acceptable for convenience script)
 #
 # Security:
 #   - Validates terraform command exists
@@ -93,6 +93,12 @@ get_vm_username() {
     if [ ! -d "$terraform_dir" ]; then
         echo -e "${RED}[ERROR] Terraform directory not found: $terraform_dir${NC}" >&2
         return 1
+    fi
+
+    # Install the providers of the lock file if they are missing or have other versions
+    # Listing workspaces is the fastest command that needs them; stdout is for the username only
+    if ! (cd "$terraform_dir" && terraform workspace list > /dev/null 2>&1); then
+        (cd "$terraform_dir" && terraform init -input=false >&2) || return 1
     fi
 
     # Capture original workspace for cleanup

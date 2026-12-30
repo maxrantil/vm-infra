@@ -619,15 +619,15 @@ chmod 644 ~/.ssh/id_ed25519.pub
 Error: Failed to query available provider packages
 ```
 
-**Cause**: Terraform libvirt provider not installed
+**Cause**: Terraform providers not installed, or the registry cannot be reached
 
 **Solution**:
 
 ```bash
-# Terraform will download on first run
+# Installs the versions in terraform/.terraform.lock.hcl
 terraform -chdir=terraform init
 
-# Or manually specify version
+# Updates to newer versions: test them, then commit the changed lock file
 terraform -chdir=terraform init -upgrade
 ```
 
