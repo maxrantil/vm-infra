@@ -38,7 +38,8 @@
   Renaming `yes` to `true` had broken two of them; fixed
 - The seven test scripts that read the playbook without a VM pass. They do not run in CI.
   `test_rollback_integration.sh` needs real VMs and was not run for this change
-- **Not tested on a real VM yet**
+- Tested on a real VM on 2026-12-30 (2 GB, deleted afterwards): `provision-vm.sh` finished in 228 seconds
+  with 46 tasks ok and none failed, and a second playbook run also finished without failures
 - code-quality-analyzer: 4.4/5 for code, 4.3/5 for security, 4.2/5 for tests (first 3.0/5) and
   4.6/5 for documentation (first 4.2/5)
 
