@@ -513,7 +513,7 @@ virsh pool-info default
 # Destroy unused VMs
 ./destroy-vm.sh old-test-vm
 
-# Clean up old volumes
+# Clean up old volumes. Never delete a base image or a disk that a VM still uses
 virsh vol-list default
 virsh vol-delete old-volume.qcow2 default
 ```
@@ -550,14 +550,8 @@ ssh -i ~/.ssh/vm_key developer@<VM_IP> 'sudo systemctl status sshd'
 **Solution**:
 
 ```bash
-# Regenerate merged inventory
-cd terraform
-for vm in work-vm-*; do
-    terraform apply -var="vm_name=$vm"
-done
-
-# Or manually merge fragments
-cat ansible/inventory.d/*.ini > ansible/inventory.ini
+# Merge the fragments again, from the project directory
+{ echo "[vms]"; cat ansible/inventory.d/*.ini; } > ansible/inventory.ini
 ```
 
 ---
@@ -612,14 +606,15 @@ nproc
 
 ### Growing a VM Disk
 
-`disk_size` applies to new VMs only. An existing disk can grow while its VM runs,
-but it cannot shrink. Give the new total size, not the amount to add:
+`disk_size` applies to new VMs only. An existing disk can grow while its VM is
+running. Give the new total size, not the amount to add. Never shrink a disk:
+without `--extend`, a smaller size cuts off its end and destroys data.
 
 ```bash
 # On the host: check the current size and the free space, then grow the disk
 sudo virsh domblkinfo <vm-name> vda --human
 df -h /var/lib/libvirt/images
-sudo virsh blockresize <vm-name> vda 42G
+sudo virsh blockresize <vm-name> vda 42G --extend
 
 # In the VM: extend the partition and the filesystem
 sudo growpart /dev/vda 1

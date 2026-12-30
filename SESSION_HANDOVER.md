@@ -71,10 +71,12 @@ and #142 (Ansible checks), #144 (Terraform lock file), PR #146 (keep resized dis
   values it still replaces the VM definition, but keeps the disk. Nothing was applied
 - `test_base_image.sh` checks the setting. It does not run in CI
 - `docs/MULTI-VM-WORKFLOW.md` describes how to grow a disk
-- After the merge, re-provision `web` with `6144 4`. The script's defaults would recreate the VM around its disk
-- code-quality-analyzer: 4.5/5 for code, 3.5/5 for tests, 4.5/5 for security and 3.5/5 for documentation.
-  The test accepted a commented-out setting and the user docs did not mention the new behavior; both
-  fixed, not scored again
+- Re-provision `web` only with its real values, `6144 4`. The defaults would shut it down and recreate it around its disk
+- Re-provisioning can delete `~/.dotfiles` in an existing VM: when a later step fails, the rollback in `playbook.yml`
+  removes that directory. Commit and push changes there first. Not fixed yet
+- The docs could lead to data loss in other ways too. Growing a disk now uses `--extend`, which refuses to shrink it,
+  and no command applies or destroys in whatever Terraform workspace happens to be selected
+- code-quality-analyzer: PENDING
 - The host disk is 95% full (14 GB free), and VM disks can still grow into that space
 
 ## 📊 Measurements (2 GB, 2 vCPU VM)
