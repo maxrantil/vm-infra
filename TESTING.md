@@ -14,6 +14,7 @@ This project follows **strict Test-Driven Development (TDD)** for all developmen
 ### Test Types
 
 Every feature must have:
+
 - **Unit Tests**: Individual functions in isolation
 - **Integration Tests**: Component interactions
 - **End-to-End Tests**: Complete user workflows
@@ -25,6 +26,7 @@ Every feature must have:
 ### What is Retrospective TDD?
 
 **Retrospective TDD** means:
+
 - ✅ Tests follow full TDD structure (tests define behavior, minimal implementation to pass)
 - ✅ Test quality remains high with comprehensive edge case coverage
 - ❌ Tests and implementation committed together (no RED→GREEN→REFACTOR git evidence)
@@ -62,6 +64,7 @@ The following features were implemented retrospectively before strict TDD enforc
 ### Why Retrospective TDD Was Used
 
 **Pragmatic decisions for early features**:
+
 - Establishing initial test infrastructure
 - Addressing critical security vulnerabilities rapidly
 - Building foundation for strict TDD workflow
@@ -70,6 +73,7 @@ The following features were implemented retrospectively before strict TDD enforc
 ### Test Quality Assurance
 
 Despite the retrospective approach, all tests meet high quality standards:
+
 - ✅ **Comprehensive coverage**: Unit, integration, E2E tests
 - ✅ **Edge case testing**: Symlinks, spaces in paths, permissions
 - ✅ **Security validation**: CVE mitigation verification
@@ -84,33 +88,31 @@ Despite the retrospective approach, all tests meet high quality standards:
 
 ## Running Tests
 
-### All Tests
+### Tests Without a VM
 
 ```bash
-# Run all test suites
-./tests/test_local_dotfiles.sh
-./tests/test_ssh_key_validation.sh
-./tests/test_dry_run.sh
+# Run every test script that needs no VM, four at a time (about a minute)
+./tests/run_without_vm.sh
 
-# Check test results
-echo "Expected: All tests passing (100% pass rate)"
+# Run one of them
+./tests/test_local_dotfiles.sh
 ```
 
-### Individual Test Suites
+They need `ansible-core`, `detect-secrets`, `git`, `jq`, `pre-commit`, PyYAML and the collections in
+`ansible/requirements.yml`. Without Terraform, the few checks
+that need it are skipped. CI runs the same command for every pull request, without Terraform.
 
-```bash
-# Test local dotfiles feature
-./tests/test_local_dotfiles.sh
-# Expected: 33 tests, all passing
+New `tests/test_*.sh` scripts are included automatically. The runner skips scripts that need a VM by name, so
+call those `test_vm_ssh*` or `test_rollback_integration*`, or add their name to it.
 
-# Test SSH key validation
-./tests/test_ssh_key_validation.sh
-# Expected: 7 tests, all passing
+### Tests With Real VMs
 
-# Test dry-run mode
-./tests/test_dry_run.sh
-# Expected: All E2E tests passing
-```
+These create, start or stop real VMs, so they run only by hand:
+
+- `tests/test_rollback_integration.sh` (about 40 minutes, see [README.md](README.md))
+- `tests/test_vm_ssh.sh` (about 20 minutes)
+- `tests/test_vm_ssh_helper.sh` (uses and restarts a VM named `work-vm-1`)
+- `tests/test_vm_ssh_single.sh` and `tests/test_rollback_integration_test*_only.sh` (one test each)
 
 ## Pre-commit Hooks
 
@@ -127,7 +129,8 @@ pre-commit install --hook-type commit-msg
 ### Automated Tests on Commit
 
 When you commit changes, the following tests run automatically:
-- **Local dotfiles test suite** (66 tests) - Validates `--test-dotfiles` feature
+
+- **Local dotfiles test suite** (69 tests) - Validates `--test-dotfiles` feature
 - **Security checks** - Detects secrets, validates file permissions
 - **Code quality** - Shellcheck, yamllint, markdownlint
 - **Terraform validation** - Ensures infrastructure code is valid

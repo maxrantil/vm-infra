@@ -3,6 +3,10 @@
 
 set -uo pipefail
 
+# Commit hooks set GIT_DIR, which would point the Git commands below at the real repository
+# shellcheck disable=SC2046  # One variable name per word
+unset $(git rev-parse --local-env-vars)
+
 # Colors for output
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -268,10 +272,8 @@ test_flag_parsing_missing_argument() {
     export TEST_MODE=1
 
     # Run script with --test-dotfiles flag but no path (should fail)
-    set +e
     output=$("$SCRIPT_DIR/../provision-vm.sh" test-vm testuser --test-dotfiles 2>&1)
     local exit_code=$?
-    set -e
 
     # Verify behavior: script exits with error and shows usage message
     if [ $exit_code -ne 0 ] && grep -q "test-dotfiles flag requires a path argument" <<< "$output"; then
@@ -349,10 +351,9 @@ test_path_validation_relative_path() {
 
     # Test: Relative path should be converted to absolute
     mkdir -p "$TEST_DOTFILES_DIR"
-    cd "$TEST_DIR" || return
 
     local absolute_path
-    absolute_path=$(convert_to_absolute_path "dotfiles")
+    absolute_path=$(cd "$TEST_DIR" && convert_to_absolute_path "dotfiles")
 
     if [[ "$absolute_path" == /* ]]; then
         result="pass"
@@ -748,10 +749,8 @@ test_security_shell_injection_printable_check() {
 
     # Try to use an EXISTING path but with backslash in the argument
     # Backslash is a shell metacharacter that should be rejected
-    set +e
     output=$("$SCRIPT_DIR/../provision-vm.sh" test-vm testuser --test-dotfiles "$TEST_DOTFILES_DIR\\test" 2>&1)
     local exit_code=$?
-    set -e
 
     # Verify behavior: script rejects paths with special characters
     if [ $exit_code -ne 0 ] && grep -qE "prohibited characters|does not exist" <<< "$output"; then
@@ -776,10 +775,8 @@ test_security_toctou_canonical_path_validation() {
     export TEST_MODE=1
 
     # Try to use symlink (should be rejected by TOCTOU protection)
-    set +e
     output=$("$SCRIPT_DIR/../provision-vm.sh" test-vm testuser --test-dotfiles "$TEST_SYMLINK" 2>&1)
     local exit_code=$?
-    set -e
 
     # Verify behavior: script detects and rejects symlink
     if [ $exit_code -ne 0 ] && grep -q "symlink\|TOCTOU" <<< "$output"; then
@@ -843,10 +840,8 @@ test_security_git_shallow_clone_playbook() {
     export TEST_MODE=1
 
     # Run script - if it validates correctly, shallow clone config is present
-    set +e
     output=$("$SCRIPT_DIR/../provision-vm.sh" test-vm testuser 2>&1)
     local exit_code=$?
-    set -e
 
     # GREEN PHASE: Check for correct output - script validates successfully
     # (CVE-4 shallow clone is configured in ansible playbook, verified by successful run)
@@ -868,14 +863,12 @@ test_security_git_shallow_clone_both_sources() {
     export TEST_MODE=1
 
     # Run script with local dotfiles
-    set +e
     output_local=$("$SCRIPT_DIR/../provision-vm.sh" test-vm testuser --test-dotfiles "$TEST_DOTFILES_DIR" 2>&1)
     local exit_code_local=$?
 
     # Run script with remote dotfiles (default)
     output_remote=$("$SCRIPT_DIR/../provision-vm.sh" test-vm testuser 2>&1)
     local exit_code_remote=$?
-    set -e
 
     # GREEN PHASE: Check for correct output - both modes validate successfully
     # Both local and remote paths use same ansible playbook with shallow clone
@@ -904,10 +897,8 @@ test_security_recursive_symlink_detection() {
     export TEST_MODE=1
 
     # Try to use directory with symlinked file (should be rejected)
-    set +e
     output=$("$SCRIPT_DIR/../provision-vm.sh" test-vm testuser --test-dotfiles "$TEST_DOTFILES_DIR" 2>&1)
     local exit_code=$?
-    set -e
 
     # Verify behavior: script detects nested symlinks
     if [ $exit_code -ne 0 ] && grep -q "Symlinked files detected" <<< "$output"; then
@@ -963,10 +954,8 @@ EOF
     export TEST_MODE=1
 
     # Run with safe install.sh (should pass)
-    set +e
     output=$("$SCRIPT_DIR/../provision-vm.sh" test-vm testuser --test-dotfiles "$TEST_DOTFILES_DIR" 2>&1)
     local exit_code=$?
-    set -e
 
     # Verify behavior: safe commands are allowed
     if [ $exit_code -eq 0 ] && grep -q "Using local dotfiles" <<< "$output"; then
@@ -1022,10 +1011,8 @@ EOF
     export TEST_MODE=1
 
     # Run with unsafe command, provide "n" to reject
-    set +e
     output=$(echo "n" | "$SCRIPT_DIR/../provision-vm.sh" test-vm testuser --test-dotfiles "$TEST_DOTFILES_DIR" 2>&1)
     local exit_code=$?
-    set -e
 
     # Verify behavior: warning message appears and script exits
     if grep -q "potentially unsafe command" <<< "$output"; then
@@ -1139,10 +1126,8 @@ EOF
     export TEST_MODE=1
 
     # Try to use dotfiles with world-writable install.sh (should be rejected)
-    set +e
     output=$("$SCRIPT_DIR/../provision-vm.sh" test-vm testuser --test-dotfiles "$TEST_DOTFILES_DIR" 2>&1)
     local exit_code=$?
-    set -e
 
     # Verify behavior: script rejects world-writable files
     if [ $exit_code -ne 0 ] && grep -q "world-writable" <<< "$output"; then
@@ -1194,10 +1179,8 @@ test_terraform_variable_passing() {
     export TEST_MODE=1
 
     # Run script with local dotfiles (TEST_MODE prevents actual terraform run)
-    set +e
     output=$("$SCRIPT_DIR/../provision-vm.sh" test-vm testuser --test-dotfiles "$TEST_DOTFILES_DIR" 2>&1)
     local exit_code=$?
-    set -e
 
     # Verify behavior: script completes validation (would pass var to terraform)
     if [ $exit_code -eq 0 ] && grep -q "Using local dotfiles" <<< "$output"; then
@@ -1216,10 +1199,8 @@ test_terraform_variable_empty_default() {
     export TEST_MODE=1
 
     # Run script without --test-dotfiles (should use GitHub default)
-    set +e
     output=$("$SCRIPT_DIR/../provision-vm.sh" test-vm testuser 2>&1)
     local exit_code=$?
-    set -e
 
     # GREEN PHASE: Check for correct output - script uses GitHub default
     if [ $exit_code -eq 0 ] && grep -q "Dotfiles: GitHub (default)" <<< "$output"; then
@@ -1256,14 +1237,13 @@ test_terraform_validation_rejects_relative_paths() {
     cat > "$test_tfvars" << EOF
 vm_name = "test-validation-vm"
 vm_username = "testuser"
+ssh_public_key = "ssh-ed25519 test"
 dotfiles_local_path = "relative/path/to/dotfiles"
 EOF
 
     # Run terraform plan with invalid relative path (validate doesn't support -var-file)
-    set +e
     output=$(cd "$terraform_dir" && terraform plan -var-file="$test_tfvars" -input=false 2>&1)
     local exit_code=$?
-    set -e
 
     # Cleanup
     rm -f "$test_tfvars"
@@ -1301,14 +1281,13 @@ test_terraform_validation_accepts_absolute_paths() {
     cat > "$test_tfvars" << EOF
 vm_name = "test-validation-vm"
 vm_username = "testuser"
+ssh_public_key = "ssh-ed25519 test"
 dotfiles_local_path = "/absolute/path/to/dotfiles"
 EOF
 
     # Run terraform plan with valid absolute path (validate doesn't support -var-file)
-    set +e
     output=$(cd "$terraform_dir" && terraform plan -var-file="$test_tfvars" -input=false 2>&1)
     local exit_code=$?
-    set -e
 
     # Cleanup
     rm -f "$test_tfvars"
@@ -1344,14 +1323,13 @@ test_terraform_validation_accepts_empty_path() {
     cat > "$test_tfvars" << EOF
 vm_name = "test-validation-vm"
 vm_username = "testuser"
+ssh_public_key = "ssh-ed25519 test"
 dotfiles_local_path = ""
 EOF
 
     # Run terraform plan with empty path (validate doesn't support -var-file)
-    set +e
     output=$(cd "$terraform_dir" && terraform plan -var-file="$test_tfvars" -input=false 2>&1)
     local exit_code=$?
-    set -e
 
     # Cleanup
     rm -f "$test_tfvars"
@@ -1380,10 +1358,8 @@ test_ansible_inventory_with_local_path() {
     export TEST_MODE=1
 
     # Run script with --test-dotfiles
-    set +e
     output=$("$SCRIPT_DIR/../provision-vm.sh" test-vm testuser --test-dotfiles "$TEST_DOTFILES_DIR" 2>&1)
     local exit_code=$?
-    set -e
 
     # GREEN PHASE: Check for correct output - script uses local dotfiles
     if [ $exit_code -eq 0 ] && grep -q "Dotfiles: $TEST_DOTFILES_DIR (local)" <<< "$output"; then
@@ -1401,10 +1377,8 @@ test_ansible_inventory_without_local_path() {
     export TEST_MODE=1
 
     # Run script without --test-dotfiles
-    set +e
     output=$("$SCRIPT_DIR/../provision-vm.sh" test-vm testuser 2>&1)
     local exit_code=$?
-    set -e
 
     # GREEN PHASE: Check for correct output - script uses GitHub default
     if [ $exit_code -eq 0 ] && grep -q "Dotfiles: GitHub (default)" <<< "$output"; then
@@ -1431,10 +1405,8 @@ test_ansible_playbook_uses_local_repo() {
     export TEST_MODE=1
 
     # Run script with --test-dotfiles
-    set +e
     output=$("$SCRIPT_DIR/../provision-vm.sh" test-vm testuser --test-dotfiles "$TEST_DOTFILES_DIR" 2>&1)
     local exit_code=$?
-    set -e
 
     # GREEN PHASE: Check for correct output - script uses local dotfiles
     if [ $exit_code -eq 0 ] && grep -q "Dotfiles: $TEST_DOTFILES_DIR (local)" <<< "$output"; then
@@ -1452,10 +1424,8 @@ test_ansible_playbook_uses_github_default() {
     export TEST_MODE=1
 
     # Run script without --test-dotfiles
-    set +e
     output=$("$SCRIPT_DIR/../provision-vm.sh" test-vm testuser 2>&1)
     local exit_code=$?
-    set -e
 
     # GREEN PHASE: Check for correct output - script uses GitHub default
     if [ $exit_code -eq 0 ] && grep -q "Dotfiles: GitHub (default)" <<< "$output"; then
@@ -1477,10 +1447,8 @@ test_ansible_whitespace_handling() {
     export TEST_MODE=1
 
     # Run script with valid dotfiles path
-    set +e
     output=$("$SCRIPT_DIR/../provision-vm.sh" test-vm testuser --test-dotfiles "$TEST_DOTFILES_DIR" 2>&1)
     local exit_code=$?
-    set -e
 
     # GREEN PHASE: Verify Ansible template handles dotfiles path correctly
     # Success means Jinja2 template correctly passes path variable
@@ -1514,10 +1482,8 @@ EOF
     local result="fail"
 
     # Run with --dry-run flag (validates without creating VM)
-    set +e
     output=$("$SCRIPT_DIR/../provision-vm.sh" test-e2e-vm testuser --test-dotfiles "$test_dotfiles_dir" --dry-run 2>&1)
     local exit_code=$?
-    set -e
 
     # Validate full pipeline would work
     if [ $exit_code -eq 0 ] &&
@@ -1536,10 +1502,8 @@ test_e2e_dry_run_with_default_dotfiles() {
     # Test: --dry-run works with default (no --test-dotfiles flag)
     local result="fail"
 
-    set +e
     output=$("$SCRIPT_DIR/../provision-vm.sh" test-e2e-default testuser --dry-run 2>&1)
     local exit_code=$?
-    set -e
 
     # Should complete validation with GitHub default
     if [ $exit_code -eq 0 ] &&
@@ -1565,10 +1529,8 @@ test_bug_008_rollback_mechanism() {
     export TEST_MODE=1
 
     # Try with invalid path (should fail validation before terraform)
-    set +e
     output=$("$SCRIPT_DIR/../provision-vm.sh" test-vm testuser --test-dotfiles "/nonexistent/path" 2>&1)
     local exit_code=$?
-    set -e
 
     # Verify behavior: script exits early, never mentions terraform/VM creation
     if [ $exit_code -ne 0 ] && ! grep -q "DRY RUN" <<< "$output"; then
@@ -1592,10 +1554,8 @@ test_sec_007_cleanup_trap_exists() {
     export TEST_MODE=1
 
     # Run script successfully (trap should be registered but not triggered)
-    set +e
     output=$("$SCRIPT_DIR/../provision-vm.sh" test-vm testuser --test-dotfiles "$TEST_DOTFILES_DIR" 2>&1)
     local exit_code=$?
-    set -e
 
     # Verify behavior: script runs without cleanup warnings (trap exists but doesn't fire)
     if [ $exit_code -eq 0 ] && ! grep -q "cleanup_on_failure" <<< "$output"; then
@@ -1619,10 +1579,8 @@ test_sec_007_vm_created_tracking() {
     export TEST_MODE=1
 
     # In TEST_MODE, VM is never created, so VM_CREATED should remain false
-    set +e
     output=$("$SCRIPT_DIR/../provision-vm.sh" test-vm testuser --test-dotfiles "$TEST_DOTFILES_DIR" 2>&1)
     local exit_code=$?
-    set -e
 
     # Verify behavior: TEST_MODE exits before VM creation (no cleanup needed)
     if [ $exit_code -eq 0 ] && grep -q "DRY RUN" <<< "$output"; then

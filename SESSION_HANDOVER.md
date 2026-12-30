@@ -4,8 +4,9 @@
 **PRs**: #136 (ShellCheck), #134 (faster provisioning), #135 (keep existing VMs on failure), #137
 (inventory group and test repairs), #138 (report failed playbook runs), #141
 and #142 (Ansible checks), #144 (Terraform lock file), #146 (keep resized disks), #147
-(cloud-init script removed), #148 (keep existing dotfiles) and #149 (stop before overwriting them)
-**Branch**: `master`
+(cloud-init script removed), #148 (keep existing dotfiles), #149 (stop before overwriting them)
+and #150 (tests in CI)
+**Branch**: `ci/run-tests`
 
 ## ✅ Completed Work
 
@@ -38,7 +39,7 @@ and #142 (Ansible checks), #144 (Terraform lock file), #146 (keep resized disks)
   a missing error report, because the undefined `ansible_user` made the run fail anyway; fixed
 - `test_playbook_edits.sh` checks the edits that `test_rollback_integration.sh` makes to the playbook.
   Renaming `yes` to `true` had broken two of them; fixed
-- The seven test scripts that read the playbook without a VM pass. They do not run in CI.
+- The seven test scripts that read the playbook without a VM pass. They run in CI since PR #150.
   `test_rollback_integration.sh` passed 6/6 on real VMs after the merge (2026-12-30, 36 minutes)
 - Tested on a real VM on 2026-12-30 (2 GB, deleted afterwards): `provision-vm.sh` finished in 228 seconds
   with 46 tasks ok and none failed, and a second playbook run also finished without failures
@@ -70,7 +71,7 @@ and #142 (Ansible checks), #144 (Terraform lock file), #146 (keep resized disks)
   `ignore_changes` in `terraform/main.tf` now covers `size` too, so `disk_size` applies to new VMs only
 - `terraform plan` for `web` reports no changes with its real memory and vCPUs (6144 MB, 4). With other
   values it still replaces the VM definition, but keeps the disk. Nothing was applied
-- `test_base_image.sh` checks the setting. It does not run in CI
+- `test_base_image.sh` checks the setting. It runs in CI since PR #150
 - `docs/MULTI-VM-WORKFLOW.md` describes how to grow a disk
 - Re-provision `web` only with its real values, `6144 4`. The defaults would shut it down and recreate it around its disk
 - The docs could lead to data loss in other ways too. Growing a disk now uses `--extend`, which refuses to shrink it,
@@ -99,6 +100,22 @@ and #142 (Ansible checks), #144 (Terraform lock file), #146 (keep resized disks)
 - `test_existing_dotfiles.sh` covers this with the playbooks' own tasks, and `test_rollback_existing_vm.sh` the option. They do
   not run in CI. No VM was re-provisioned with this change
 - code-quality-analyzer: 4.5/5 for code, tests and security, and 4.6/5 for documentation (first 4.2/5)
+
+## 🔄 Tests in CI, PR #150
+
+- `tests/run_without_vm.sh` runs all test scripts that need no VM, in CI too (37 seconds there). New scripts are
+  included automatically. Terraform is not installed in CI, so the few checks that need it are skipped there
+- `test_cloudinit_iso.sh` replaces three scripts. Two called `create-cloudinit-iso.sh` without a username, so
+  their security checks could pass for the wrong reason. All three deleted the ISO of any VM named `test-*`
+- `test_local_dotfiles.sh` runs to the end after a failure and ignores the Git variables of commit hooks. Before,
+  committing from a Git worktree set `core.bare=true` in the main repository. If `git status` says "must be run in a
+  work tree", run `git config core.bare false`
+- Fixed: a crafted comment in the SSH key could run commands as root while a VM was created, because
+  `create-cloudinit-iso.sh` passed it to `sed` unescaped. Not tried on a real VM; the sandbox test covers it
+- code-quality-analyzer: 4.0/5 for code, 4.0/5 for tests, 4.5/5 for security and 4.3/5 for documentation. It found
+  the bug above, and that the runner could pass when tests did not run. Both fixed, not scored again
+- `issues/troubleshooting-docs.md` still shows a disk argument that `provision-vm.sh` does not have. It is an old
+  issue draft; the README has the correct command
 
 ## 📊 Measurements (2 GB, 2 vCPU VM)
 
@@ -157,6 +174,11 @@ PR #149:
 - [x] code-quality-analyzer: scores in the unsaved dotfiles section, including security
 - [ ] Others, including security-validator: not run
 
+PR #150:
+
+- [x] code-quality-analyzer: scores in the tests in CI section, including security
+- [ ] Others, including security-validator: not run
+
 ## 🚀 Next Session Priorities
 
 1. Test a re-run on a temporary VM, with approval: clean, with an uncommitted change, and with `--overwrite-dotfiles`
@@ -168,12 +190,12 @@ PR #149:
 ## 📝 Startup Prompt for Next Session
 
 ```text
-Read CLAUDE.md to understand our workflow, then continue from PR #149 (a re-run stops before it overwrites unsaved dotfiles).
+Read CLAUDE.md to understand our workflow, then continue from PR #150 (the tests that need no VM run in CI).
 
 **Immediate priority**: Test re-running `provision-vm.sh` on a temporary VM, with approval because it creates a VM (about 1 hour)
 **Context**: Re-provisioning keeps the disks of existing VMs and stops when their `~/.dotfiles` has unsaved work; tested without a VM so far
 **Reference docs**: SESSION_HANDOVER.md, docs/MULTI-VM-WORKFLOW.md
-**Ready state**: Clean master, CI passes
+**Ready state**: PR #150 may still be open, CI passes
 
 **Expected scope**: The three re-runs behave as described. Then a list of what can be deleted on the host, for Doctor Hubert to approve
 ```

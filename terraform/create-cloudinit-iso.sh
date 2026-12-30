@@ -143,7 +143,9 @@ disable_root: true
 EOF
 
 # HRI-001 FIX: Use sed to safely substitute values (prevents command injection)
-sed -i "s|SSH_KEY_PLACEHOLDER|$SSH_KEY|g" "$TEMP_DIR/user-data"
+# The key comment is free text: unescaped, GNU sed could run a command from it as root
+SSH_KEY_ESCAPED=$(printf '%s' "$SSH_KEY" | sed 's/[\\&|]/\\&/g')
+sed -i "s|SSH_KEY_PLACEHOLDER|$SSH_KEY_ESCAPED|g" "$TEMP_DIR/user-data"
 sed -i "s|USERNAME_PLACEHOLDER|$VM_USERNAME|g" "$TEMP_DIR/user-data"
 sed -i "s|HOSTNAME_PLACEHOLDER|$VM_NAME|g" "$TEMP_DIR/user-data"
 
