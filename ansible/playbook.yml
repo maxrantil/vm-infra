@@ -45,6 +45,10 @@
     - name: Look for unsaved work in the existing dotfiles
       ansible.builtin.shell: |
         set -e
+        if [ "$(git rev-parse --show-toplevel 2> /dev/null)" != "$(pwd -P)" ]; then
+          echo "This directory is not a git repository, so its files cannot be checked"
+          exit 0
+        fi
         git status --porcelain --untracked-files=no
         git log --oneline HEAD --branches --not --remotes
         git stash list
@@ -59,9 +63,9 @@
     - name: Stop before overwriting unsaved work in the dotfiles
       ansible.builtin.fail:
         msg: |
-          {{ dotfiles_dir }} in the VM has uncommitted changes, unpushed commits or stashes:
+          {{ dotfiles_dir }} in the VM may hold work that is saved nowhere else:
           {{ dotfiles_work.stdout }}
-          Commit and push them in the VM, or run provision-vm.sh with --overwrite-dotfiles to lose them.
+          Commit and push it in the VM, or run provision-vm.sh with --overwrite-dotfiles to replace it.
       when: dotfiles_work.stdout | default('') | length > 0
 
   tasks:

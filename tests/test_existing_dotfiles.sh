@@ -17,7 +17,7 @@ export GIT_COMMITTER_NAME=tester GIT_COMMITTER_EMAIL=tester@example.com
 create_source() {
     local version
     git init -q "$WORK_DIR/source"
-    for version in first second; do
+    for version in first second third; do
         echo "$version" > "$WORK_DIR/source/.zshrc"
         git -C "$WORK_DIR/source" add .zshrc
         git -C "$WORK_DIR/source" commit -q -m "Set zshrc to $version"
@@ -62,6 +62,10 @@ def find_paths(task):
             yield from (value[key] for key in ("path", "dest", "chdir") if key in value)
 
 
+for task in source.get("pre_tasks", []):
+    # Git refuses to work in a directory of another user
+    if any(key.endswith("shell") for key in task) and task.get("become_user") != "{{ ansible_user }}":
+        sys.exit("The check for unsaved work must run as the VM user")
 checks = list(dotfiles_tasks(source.get("pre_tasks", []), {"stat", "shell", "fail"}))
 tasks = list(dotfiles_tasks(block["block"], {"synchronize", "git"}))
 rescue = list(dotfiles_tasks(block["rescue"], {"file"}))
@@ -166,8 +170,9 @@ test_playbook() {
     set_up_vm
     run_tasks false
     report "dotfiles without own work are updated" updated_to "second"
+    git -C "$WORK_DIR/source" reset -q --hard third
     run_tasks false
-    report "and can be updated again" updated_to "second"
+    report "and can be updated again" updated_to "third"
 
     set_up_vm
     echo "my change" >> "$WORK_DIR/vm/.zshrc"
@@ -193,6 +198,12 @@ test_playbook() {
     report "unpushed commits stop a copy of local dotfiles" commit_kept
 
     set_up_vm
+    vm_git switch -q --detach
+    vm_git commit -q --allow-empty -m "my commit"
+    run_tasks false "${LOCAL[@]}"
+    report "unpushed commits outside a branch stop a copy of local dotfiles" commit_kept
+
+    set_up_vm
     vm_git switch -q -c topic
     vm_git commit -q --allow-empty -m "my commit"
     vm_git switch -q -
@@ -204,6 +215,16 @@ test_playbook() {
     vm_git stash -q
     run_tasks false "${LOCAL[@]}"
     report "stashed changes stop a copy of local dotfiles" stash_kept
+
+    # The parent directory being a repository must not hide this
+    set_up_vm
+    git init -q "$WORK_DIR"
+    rm -rf "$WORK_DIR/vm/.git"
+    echo "my change" >> "$WORK_DIR/vm/.zshrc"
+    run_tasks false "${LOCAL[@]}"
+    report "a directory without git stops a copy of local dotfiles" change_kept
+    report "and the VM is not provisioned or rolled back" stopped_before_provisioning
+    report "and the error says why" grep -q "not a git repository" "$WORK_DIR/output.log"
 
     set_up_vm
     run_tasks true "${OVERWRITE[@]}"
@@ -219,10 +240,12 @@ test_playbook() {
     [ "$TESTS_FAILED" -eq 0 ]
 }
 
-STATUS=0
 (test_playbook playbook.yml) > "$WORK_DIR/first.log" 2>&1 &
 FIRST=$!
-(test_playbook playbook-minimal-test.yml) > "$WORK_DIR/second.log" 2>&1 || STATUS=1
+(test_playbook playbook-minimal-test.yml) > "$WORK_DIR/second.log" 2>&1 &
+SECOND=$!
+STATUS=0
 wait "$FIRST" || STATUS=1
+wait "$SECOND" || STATUS=1
 cat "$WORK_DIR/first.log" "$WORK_DIR/second.log"
 exit "$STATUS"
