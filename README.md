@@ -386,7 +386,7 @@ The Ansible playbook includes automatic error handling and rollback mechanisms:
 If provisioning fails, the playbook automatically attempts to:
 
 - **Remove partially installed packages** (if tracked)
-- **Delete dotfiles directory** (if cloning was attempted)
+- **Delete dotfiles directory** (if this run created it; an existing one is kept)
 - **Display recovery guidance** with clear next steps
 
 The run then exits with an error, and `provision-vm.sh` destroys a VM it created in that run.
@@ -410,6 +410,9 @@ When provisioning fails, you have two options:
 cd ansible
 ansible-playbook -i inventory.ini playbook.yml
 ```
+
+On a VM that is already in use, commit and push your changes in `~/.dotfiles` first. A re-run stops with an error
+when it finds uncommitted changes, and moves the branch back to the version on GitHub, without unpushed commits.
 
 ### Provisioning Logs
 
