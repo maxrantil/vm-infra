@@ -4,7 +4,7 @@
 **PRs**: #136 (ShellCheck), #134 (faster provisioning), #135 (keep existing VMs on failure), #137
 (inventory group and test repairs), #138 (report failed playbook runs), #141
 and #142 (Ansible checks), #144 (Terraform lock file), #146 (keep resized disks),
-and #147 (cloud-init script removed)
+PRs #147 (cloud-init script removed) and #NN (keep existing dotfiles)
 **Branch**: `master`
 
 ## ✅ Completed Work
@@ -73,14 +73,21 @@ and #147 (cloud-init script removed)
 - `test_base_image.sh` checks the setting. It does not run in CI
 - `docs/MULTI-VM-WORKFLOW.md` describes how to grow a disk
 - Re-provision `web` only with its real values, `6144 4`. The defaults would shut it down and recreate it around its disk
-- **Not fixed yet:** re-provisioning deletes `~/.dotfiles` in an existing VM if it has uncommitted changes. The clone
-  step then fails, and the rollback in `playbook.yml` removes the directory. It does the same when the clone or a later
-  step fails for another reason. Reproduced on 2026-12-30 with these two tasks. Do not re-provision a VM before this is
-  fixed, or commit and push there first
 - The docs could lead to data loss in other ways too. Growing a disk now uses `--extend`, which refuses to shrink it,
   and no documented command applies or destroys in whatever Terraform workspace happens to be selected
 - code-quality-analyzer: 4.5/5 for code, 4.4/5 for tests, 4.4/5 for security and 4.5/5 for documentation (first 3.0/5)
 - The host disk is 95% full (14 GB free), and VM disks can still grow into that space
+
+## 🔄 Existing Dotfiles, PR #NN
+
+- A failed re-run deleted `~/.dotfiles` in an existing VM. Uncommitted changes there were enough, because the clone step
+  fails on them. Both playbooks now check first whether the directory exists, and the rollback only removes it when the
+  same run created it
+- `test_existing_dotfiles.sh` runs the playbooks' own dotfiles and rollback tasks in a throwaway directory. It does not
+  run in CI. No VM was re-provisioned with this change
+- **Not fixed:** a successful re-run moves the branch in `~/.dotfiles` back to the version on GitHub. Commits that were
+  not pushed disappear from it and are only left in `git reflog`. The README warns about this
+- code-quality-analyzer: PENDING
 
 ## 📊 Measurements (2 GB, 2 vCPU VM)
 
@@ -129,10 +136,15 @@ PR #146:
 - [x] code-quality-analyzer: scores in the resized disks section, including security
 - [ ] Others, including security-validator: not run
 
+PR #NN:
+
+- [x] code-quality-analyzer: scores in the existing dotfiles section, including security
+- [ ] Others, including security-validator: not run
+
 ## 🚀 Next Session Priorities
 
-1. Stop a re-run from deleting `~/.dotfiles` in an existing VM: the rollback task in `ansible/playbook.yml` needs the
-   condition `not provisioned.stat.exists`. The test must cover uncommitted changes
+1. Decide what a re-run should do with commits in `~/.dotfiles` that were not pushed: stop with an error, or keep the
+   directory as it is
 2. Free up space on the host, which is 95% full
 3. Update the pinned Terraform version now and then. It was pinned after the attack on HashiCorp's
    build system on 2026-12-05 (HCSEC-2026-64). On 2026-12-15 HashiCorp reported that all its
@@ -141,10 +153,10 @@ PR #146:
 ## 📝 Startup Prompt for Next Session
 
 ```text
-Read CLAUDE.md to understand our workflow, then continue from PRs #146 (re-provisioning keeps resized VM disks) and #147 (broken cloud-init script removed).
+Read CLAUDE.md to understand our workflow, then continue from PR #NN (a failed re-run keeps existing dotfiles).
 
-**Immediate priority**: Stop a re-run of `provision-vm.sh` from deleting `~/.dotfiles` in an existing VM (about 1 hour)
-**Context**: Do not re-provision an existing VM before this is fixed: uncommitted changes in `~/.dotfiles` make it delete that directory
+**Immediate priority**: Stop a re-run of `provision-vm.sh` from dropping unpushed commits in `~/.dotfiles` (about 1 hour)
+**Context**: Re-provisioning keeps the disks and dotfiles of existing VMs, but push all commits in `~/.dotfiles` first
 **Reference docs**: SESSION_HANDOVER.md, docs/MULTI-VM-WORKFLOW.md
 **Ready state**: Clean master, CI passes
 
