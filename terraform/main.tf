@@ -42,7 +42,7 @@ variable "vcpus" {
 }
 
 variable "disk_size" {
-  description = "Disk size in bytes"
+  description = "Disk size in bytes (new VMs only, existing disks keep their size)"
   type        = number
   default     = 21474836480 # 20GB
 }
@@ -83,9 +83,10 @@ resource "libvirt_volume" "vm_disk" {
   size             = var.disk_size
 
   # A new base image applies to new VMs only. Without this, re-provisioning an
-  # existing VM would replace its disk and lose its data.
+  # existing VM would replace its disk and lose its data. The same goes for size:
+  # a disk grown with virsh blockresize would be replaced to get back to disk_size.
   lifecycle {
-    ignore_changes = [base_volume_name]
+    ignore_changes = [base_volume_name, size]
   }
 }
 

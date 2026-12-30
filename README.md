@@ -117,7 +117,9 @@ ssh-keygen -t ed25519 -f ~/.ssh/dotfiles_deploy_key -N "" -C "dotfiles-deploy"
 ```bash
 cd terraform
 terraform init
-terraform apply -var="vm_name=my-vm" -var="vm_username=developer"
+# Each VM has its own workspace. In the workspace of another VM, apply would replace that VM
+terraform workspace select -or-create my-vm &&
+    terraform apply -var="vm_name=my-vm" -var="vm_username=developer"
 ```
 
 The VM IP will be output and automatically added to `ansible/inventory.ini`.
@@ -139,11 +141,14 @@ Create `terraform/terraform.tfvars` (gitignored):
 vm_name = "dev-vm"
 memory = 4096          # MB
 vcpus = 2
-disk_size = 21474836480  # 20GB in bytes
+disk_size = 21474836480  # 20GB in bytes, new VMs only
 
 # Optional: override SSH key
 # ssh_public_key_file = "~/.ssh/custom_key.pub"
 ```
+
+To grow the disk of an existing VM, see
+[Growing a VM Disk](docs/MULTI-VM-WORKFLOW.md#growing-a-vm-disk).
 
 ### Cloud-init
 
@@ -369,8 +374,7 @@ validate_dotfiles_path_exists "/path/to/dotfiles"
 ## Destroying VMs
 
 ```bash
-cd terraform
-terraform destroy -var="vm_name=my-vm"
+./destroy-vm.sh my-vm
 ```
 
 ## Error Handling and Rollback
@@ -745,14 +749,13 @@ Error: error creating libvirt volume: virError(Code=1, Domain=18)
 # Check pool space
 virsh pool-info default
 
-# Clean up old images
+# Clean up old images. Never delete a base image or a disk that a VM still uses
 virsh vol-list default
 virsh vol-delete <old-image> default
 
-# Or provision with smaller disk (requires terraform.tfvars modification)
-# Edit terraform/terraform.tfvars:
-# disk_size = 10737418240  # 10GB instead of default 20GB
-terraform -chdir=terraform apply -var="vm_name=<vm-name>" -var="disk_size=10737418240"
+# Or provision a new VM with a disk of 10GB instead of 20GB
+# A disk_size in terraform/terraform.tfvars takes precedence over this
+TF_VAR_disk_size=10737418240 ./provision-vm.sh <new-vm-name> <username>
 ```
 
 ---
@@ -763,7 +766,7 @@ terraform -chdir=terraform apply -var="vm_name=<vm-name>" -var="disk_size=107374
 
 ```bash
 # Enable debug logging
-TF_LOG=DEBUG terraform -chdir=terraform apply
+TF_LOG=DEBUG terraform -chdir=terraform plan
 ```
 
 **Ansible Logs**:
