@@ -1,0 +1,15 @@
+# ABOUTME: yamllint settings for the Ansible files
+# ABOUTME: The line length and the last four rules are what ansible-lint expects
+---
+extends: default
+rules:
+  line-length:
+    max: 160
+  comments:
+    min-spaces-from-content: 1
+  comments-indentation: false
+  braces:
+    max-spaces-inside: 1
+  octal-values:
+    forbid-implicit-octal: true
+    forbid-explicit-octal: true

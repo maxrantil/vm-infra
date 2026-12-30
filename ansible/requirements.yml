@@ -1,0 +1,7 @@
+# ABOUTME: Ansible collections that the playbooks need, installed by the Ansible checks
+# ABOUTME: Taken from GitHub, so the checks also work when Ansible Galaxy is down
+---
+collections:
+  - name: https://github.com/ansible-collections/ansible.posix.git
+    type: git
+    version: e98d9a0756458be1ac710988498000973889075c  # pragma: allowlist secret (commit of version 2.2.2)

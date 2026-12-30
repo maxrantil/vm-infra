@@ -42,7 +42,7 @@ test_playbook_has_block_structure() {
     test_start "Playbook has block/rescue/always structure for error handling"
 
     # Check for block keyword (Ansible YAML format: "    - block:")
-    if grep -q "^    - block:" "$PLAYBOOK_PATH"; then
+    if grep -qE "^(    - |      )block:" "$PLAYBOOK_PATH"; then
         : # block found
     else
         fail "Playbook should have block structure" "block: section present" "block: section missing"

@@ -393,7 +393,7 @@ test_always_logs_success() {
     sed -i '/- name: Install git-delta/,/mode:/ {
       /^[^#]/s/^/          # /
     }' "$PLAYBOOK_PATH"
-    sed -i '/- name: Extract git-delta/,/remote_src: yes/ {
+    sed -i '/- name: Extract git-delta/,/remote_src: true/ {
       /^[^#]/s/^/          # /
     }' "$PLAYBOOK_PATH"
     sed -i '/- name: Move delta binary/,/creates: \/usr\/local\/bin\/delta/ {
@@ -517,7 +517,7 @@ test_always_logs_failure() {
     sed -i '/- name: Install git-delta/,/mode:/ {
       /^[^#]/s/^/          # /
     }' "$PLAYBOOK_PATH"
-    sed -i '/- name: Extract git-delta/,/remote_src: yes/ {
+    sed -i '/- name: Extract git-delta/,/remote_src: true/ {
       /^[^#]/s/^/          # /
     }' "$PLAYBOOK_PATH"
     sed -i '/- name: Move delta binary/,/creates: \/usr\/local\/bin\/delta/ {
