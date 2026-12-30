@@ -86,6 +86,12 @@
             state: present
           become_user: "{{ ansible_user }}"
 
+        # An existing directory can hold work that is saved nowhere else, so the rollback must keep it
+        - name: Check if the dotfiles directory already exists
+          stat:
+            path: "{{ dotfiles_dir }}"
+          register: dotfiles_before
+
         # Copy local dotfiles (if --test-dotfiles flag used)
         - name: Copy local dotfiles from host to VM
           synchronize:
@@ -142,13 +148,13 @@
           when: package_install_result is defined and package_install_result is failed
           ignore_errors: yes
 
-        # State-tracked rollback: Cleanup dotfiles if clone was attempted
+        # State-tracked rollback: Cleanup dotfiles if this run created them
         # dotfiles_clone_result is set via 'register:' directive in main tasks
         - name: Rollback - Remove dotfiles directory
           file:
             path: "{{ dotfiles_dir }}"
             state: absent
-          when: dotfiles_clone_result is defined
+          when: dotfiles_clone_result is defined and not dotfiles_before.stat.exists
           ignore_errors: yes  # Continue even if directory doesn't exist
 
         - name: Report failure and recovery guidance

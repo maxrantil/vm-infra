@@ -1,0 +1,131 @@
+#!/bin/bash
+# ABOUTME: Tests that a failed re-run keeps the dotfiles directory of an existing VM
+# Runs each playbook's own dotfiles and rollback tasks against throwaway directories
+
+set -euo pipefail
+
+PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+WORK_DIR=$(mktemp -d)
+trap 'rm -rf "$WORK_DIR"' EXIT
+TESTS_FAILED=0
+
+# The user's own git settings must not affect the test
+export GIT_CONFIG_GLOBAL=/dev/null
+export GIT_AUTHOR_NAME=tester GIT_AUTHOR_EMAIL=tester@example.com
+export GIT_COMMITTER_NAME=tester GIT_COMMITTER_EMAIL=tester@example.com
+
+git init -q "$WORK_DIR/source"
+echo "original" > "$WORK_DIR/source/.zshrc"
+git -C "$WORK_DIR/source" add .zshrc
+git -C "$WORK_DIR/source" commit -q -m "Add zshrc"
+
+# Keep the tasks that look at, clone and remove the dotfiles; the others change the machine they run on
+extract_dotfiles_tasks() {
+    python3 - "$1" "$2" "$WORK_DIR" << 'EOF'
+import sys
+
+import yaml
+
+with open(sys.argv[1]) as playbook:
+    block = yaml.safe_load(playbook)[0]["tasks"][0]
+
+
+def dotfiles_tasks(tasks, modules):
+    for task in tasks:
+        used = {key.rpartition(".")[2] for key in task}
+        if used & modules and "{{ dotfiles_dir }}" in map(str, find_paths(task)):
+            yield stand_in_for_copy(
+                {key: value for key, value in task.items() if not key.startswith("become")}
+            )
+
+
+# Copying from the host needs a VM; creating the directory has the same effect on the rollback
+def stand_in_for_copy(task):
+    for key in list(task):
+        if key.rpartition(".")[2] == "synchronize":
+            del task[key]
+            task["ansible.builtin.file"] = {"path": "{{ dotfiles_dir }}", "state": "directory"}
+    return task
+
+
+def find_paths(task):
+    for value in task.values():
+        if isinstance(value, dict):
+            yield from (value[key] for key in ("path", "dest") if key in value)
+
+
+tasks = list(dotfiles_tasks(block["block"], {"stat", "synchronize", "git"}))
+rescue = list(dotfiles_tasks(block["rescue"], {"file"}))
+if not tasks or not rescue:
+    sys.exit("The playbook has no dotfiles tasks")
+tasks.append({"name": "Later step", "ansible.builtin.command": "false", "when": "later_step_fails | bool"})
+play = {
+    "hosts": "localhost",
+    "connection": "local",
+    "gather_facts": False,
+    "vars": {"dotfiles_repo": f"file://{sys.argv[3]}/source", "dotfiles_dir": f"{sys.argv[3]}/vm"},
+    "tasks": [{"block": tasks, "rescue": rescue}],
+}
+with open(sys.argv[2], "w") as output:
+    yaml.safe_dump([play], output, sort_keys=False)
+EOF
+}
+
+# Run the tasks; $1 tells whether a later step fails, the rest are extra options
+run_tasks() {
+    ansible-playbook -i localhost, "$WORK_DIR/play.yml" -e "later_step_fails=$1" "${@:2}" \
+        > "$WORK_DIR/output.log" 2>&1 || true
+}
+
+rescued() {
+    grep -q 'rescued=1' "$WORK_DIR/output.log"
+}
+
+report() {
+    if "${@:2}"; then
+        echo "✓ $playbook: $1"
+    else
+        echo "✗ $playbook: $1"
+        TESTS_FAILED=$((TESTS_FAILED + 1))
+    fi
+}
+
+changes_kept() {
+    rescued && grep -q "my change" "$WORK_DIR/vm/.zshrc" 2> /dev/null
+}
+
+directory_removed() {
+    rescued && [ ! -e "$WORK_DIR/vm" ]
+}
+
+set_up_vm() {
+    rm -rf "$WORK_DIR/vm"
+    git clone -q "file://$WORK_DIR/source" "$WORK_DIR/vm"
+}
+
+for playbook in playbook.yml playbook-minimal-test.yml; do
+    extract_dotfiles_tasks "$PROJECT_ROOT/ansible/$playbook" "$WORK_DIR/play.yml"
+
+    set_up_vm
+    echo "my change" >> "$WORK_DIR/vm/.zshrc"
+    run_tasks false
+    report "uncommitted changes survive a re-run" changes_kept
+
+    set_up_vm
+    echo "my change" > "$WORK_DIR/vm/.zshrc"
+    run_tasks true -e dotfiles_local_path=/given
+    report "existing dotfiles survive when local dotfiles are used and a later step fails" changes_kept
+
+    set_up_vm
+    run_tasks true
+    report "existing dotfiles survive when a later step fails" test -e "$WORK_DIR/vm/.zshrc"
+
+    rm -rf "$WORK_DIR/vm"
+    run_tasks true
+    report "a new VM's dotfiles are removed when a later step fails" directory_removed
+
+    run_tasks true -e dotfiles_local_path=/given
+    report "a new VM's copied local dotfiles are removed when a later step fails" directory_removed
+done
+
+[ "$TESTS_FAILED" -eq 0 ]
