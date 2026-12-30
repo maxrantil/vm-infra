@@ -3,8 +3,8 @@
 **Date**: 2026-12-30
 **PRs**: #136 (ShellCheck), #134 (faster provisioning), #135 (keep existing VMs on failure), #137
 (inventory group and test repairs), #138 (report failed playbook runs), #141
-and #142 (Ansible checks), #144 (Terraform lock file), PR #146 (keep resized disks)
-**Branch**: `fix/keep-resized-disks`
+and #142 (Ansible checks), #144 (Terraform lock file), #146 (keep resized disks)
+**Branch**: `master`
 
 ## ✅ Completed Work
 
@@ -61,7 +61,7 @@ and #142 (Ansible checks), #144 (Terraform lock file), PR #146 (keep resized dis
 - code-quality-analyzer: 4.5/5 for code, 4.3/5 for tests (first 3.5/5), 4.5/5 for security and 4.6/5 for
   documentation
 
-## 🔄 Resized VM Disks, PR #146
+## ✅ Resized VM Disks, PR #146 (merged 2026-12-30)
 
 - The disk of the VM `web` was grown from 37 to 42 GiB on 2026-12-30 while it ran: `virsh blockresize`
   on the host, then `growpart` and `resize2fs` in the VM. This was done outside Terraform
@@ -75,8 +75,8 @@ and #142 (Ansible checks), #144 (Terraform lock file), PR #146 (keep resized dis
 - Re-provisioning can delete `~/.dotfiles` in an existing VM: when a later step fails, the rollback in `playbook.yml`
   removes that directory. Commit and push changes there first. Not fixed yet
 - The docs could lead to data loss in other ways too. Growing a disk now uses `--extend`, which refuses to shrink it,
-  and no command applies or destroys in whatever Terraform workspace happens to be selected
-- code-quality-analyzer: PENDING
+  and no documented command applies or destroys in whatever Terraform workspace happens to be selected
+- code-quality-analyzer: 4.5/5 for code, 4.4/5 for tests, 4.4/5 for security and 4.5/5 for documentation (first 3.0/5)
 - The host disk is 95% full (14 GB free), and VM disks can still grow into that space
 
 ## 📊 Measurements (2 GB, 2 vCPU VM)
@@ -127,9 +127,11 @@ PR #146:
 
 ## 🚀 Next Session Priorities
 
-1. Free up space on the host, which is 95% full
-2. Decide whether to repair or delete `test-cloudinit.sh`. `test_vm_ssh.sh` and the setup of a VM cover most of it
-3. Update the pinned Terraform version now and then. It was pinned after the attack on HashiCorp's
+1. Stop a failed re-run from deleting `~/.dotfiles` in an existing VM: the rollback task in `ansible/playbook.yml`
+   needs the condition `not provisioned.stat.exists`
+2. Free up space on the host, which is 95% full
+3. Decide whether to repair or delete `test-cloudinit.sh`. `test_vm_ssh.sh` and the setup of a VM cover most of it
+4. Update the pinned Terraform version now and then. It was pinned after the attack on HashiCorp's
    build system on 2026-12-05 (HCSEC-2026-64). On 2026-12-15 HashiCorp reported that all its
    published releases are authentic and that it found no evidence of stolen signing keys
 
@@ -138,10 +140,10 @@ PR #146:
 ```text
 Read CLAUDE.md to understand our workflow, then continue from PR #146 (re-provisioning keeps resized VM disks).
 
-**Immediate priority**: Merge PR #146 if it is still open, then find out what fills the host disk (95% full)
-**Context**: Until PR #146 is merged, running `provision-vm.sh web` from master would delete the data of `web`
+**Immediate priority**: Stop a failed re-run of `provision-vm.sh` from deleting `~/.dotfiles` in an existing VM (about 1 hour)
+**Context**: Re-provisioning keeps the disks of existing VMs, but `web` only stays untouched with its real values, `6144 4`
 **Reference docs**: SESSION_HANDOVER.md, docs/MULTI-VM-WORKFLOW.md
-**Ready state**: Branch fix/keep-resized-disks is pushed and clean
+**Ready state**: Clean master, CI passes. Do not run `test-cloudinit.sh`: it acts on whatever Terraform workspace is selected
 
-**Expected scope**: A list of what can be deleted, for Doctor Hubert to approve. Then decide on `test-cloudinit.sh`
+**Expected scope**: The fix with a test that fails without it. Then a list of what can be deleted on the host, for Doctor Hubert to approve
 ```

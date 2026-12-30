@@ -118,8 +118,8 @@ ssh-keygen -t ed25519 -f ~/.ssh/dotfiles_deploy_key -N "" -C "dotfiles-deploy"
 cd terraform
 terraform init
 # Each VM has its own workspace. In the workspace of another VM, apply would replace that VM
-terraform workspace new my-vm
-terraform apply -var="vm_name=my-vm" -var="vm_username=developer"
+terraform workspace select -or-create my-vm &&
+    terraform apply -var="vm_name=my-vm" -var="vm_username=developer"
 ```
 
 The VM IP will be output and automatically added to `ansible/inventory.ini`.
