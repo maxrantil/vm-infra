@@ -63,13 +63,20 @@ Tried and dropped: Terraform `wait_for_lease` gave no gain (guest boot is the li
 seven scripts that read the playbook without a VM and one setup of a new VM have run.
 `test_rollback_integration.sh` runs again after repairs: it now sets the username,
 gives each VM its own workspace, and works on a private copy of the playbook.
-`test_vm_ssh.sh` is repaired too. Both suites pass on real VMs.
+`test_vm_ssh.sh` is repaired too. Both suites passed on real VMs before PR #142; neither has run since.
 
 ### Agent Validation Status
+
+PRs #134 to #138:
 
 - [x] security-validator: 2 findings, both fixed
 - [x] code-quality-analyzer: 2 findings, both fixed
 - [ ] Others: not run
+
+PR #142:
+
+- [x] code-quality-analyzer: scores above, including security
+- [ ] Others, including security-validator: not run
 
 ## 🚀 Next Session Priorities
 
@@ -89,7 +96,7 @@ Read CLAUDE.md to understand our workflow, then continue from Issue #140 complet
 **Immediate priority**: Run `test_rollback_integration.sh`, with approval because it creates several VMs (about 1 hour)
 **Context**: Provisioning takes about 5 minutes, and failed runs are reported as failures without destroying existing VMs
 **Reference docs**: SESSION_HANDOVER.md, tests/test_playbook_failure_status.sh
-**Ready state**: Clean master; all checks pass and a new VM was set up from the PR #142 branch
+**Ready state**: Clean master; CI passes and a new VM was set up from the PR #142 branch
 
 **Expected scope**: The rollback tests pass with the current playbook, or their failures are fixed
 ```
