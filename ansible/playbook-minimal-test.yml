@@ -35,7 +35,8 @@
       shell: |
         set -e
         if [ "$(git rev-parse --show-toplevel 2> /dev/null)" != "$(pwd -P)" ]; then
-          echo "This directory is not a git repository, so its files cannot be checked"
+          echo "This directory is not a git repository, so its files cannot be checked."
+          echo "To clone the dotfiles from GitHub, move it aside first."
           exit 0
         fi
         git status --porcelain --untracked-files=no

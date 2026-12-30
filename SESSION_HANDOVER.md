@@ -88,7 +88,7 @@ and #142 (Ansible checks), #144 (Terraform lock file), #146 (keep resized disks)
 - PR #149 closes the two gaps it left: a successful re-run dropped unpushed commits, and `--test-dotfiles` overwrote the directory
 - code-quality-analyzer: 4.5/5 for code, 4.4/5 for tests, 4.2/5 for security and 4.6/5 for documentation (first 4.0/5)
 
-## 🔄 Unsaved Dotfiles, PR #149
+## ✅ Unsaved Dotfiles, PR #149 (merged 2026-12-30)
 
 - A re-run on an existing VM stops when `~/.dotfiles` there has uncommitted changes, unpushed commits or stashes. The check
   is in `pre_tasks`, so Ansible has not changed anything yet, and the rescue message that recommends destroying the VM does not appear
@@ -98,7 +98,7 @@ and #142 (Ansible checks), #144 (Terraform lock file), #146 (keep resized disks)
 - Not checked: untracked files. The install script creates some itself
 - `test_existing_dotfiles.sh` covers this with the playbooks' own tasks, and `test_rollback_existing_vm.sh` the option. They do
   not run in CI. No VM was re-provisioned with this change
-- code-quality-analyzer: 4.3/5 for code, 4.2/5 for tests, 4.4/5 for security, 4.2/5 for documentation, to be scored again
+- code-quality-analyzer: 4.5/5 for code, tests and security, and 4.6/5 for documentation (first 4.2/5)
 
 ## 📊 Measurements (2 GB, 2 vCPU VM)
 
