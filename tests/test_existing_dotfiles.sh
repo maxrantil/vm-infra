@@ -34,7 +34,18 @@ def dotfiles_tasks(tasks, modules):
     for task in tasks:
         used = {key.rpartition(".")[2] for key in task}
         if used & modules and "{{ dotfiles_dir }}" in map(str, find_paths(task)):
-            yield {key: value for key, value in task.items() if not key.startswith("become")}
+            yield stand_in_for_copy(
+                {key: value for key, value in task.items() if not key.startswith("become")}
+            )
+
+
+# Copying from the host needs a VM; creating the directory has the same effect on the rollback
+def stand_in_for_copy(task):
+    for key in list(task):
+        if key.rpartition(".")[2] == "synchronize":
+            del task[key]
+            task["ansible.builtin.file"] = {"path": "{{ dotfiles_dir }}", "state": "directory"}
+    return task
 
 
 def find_paths(task):
@@ -43,7 +54,7 @@ def find_paths(task):
             yield from (value[key] for key in ("path", "dest") if key in value)
 
 
-tasks = list(dotfiles_tasks(block["block"], {"stat", "git"}))
+tasks = list(dotfiles_tasks(block["block"], {"stat", "synchronize", "git"}))
 rescue = list(dotfiles_tasks(block["rescue"], {"file"}))
 if not tasks or not rescue:
     sys.exit("The playbook has no dotfiles tasks")
@@ -112,6 +123,9 @@ for playbook in playbook.yml playbook-minimal-test.yml; do
     rm -rf "$WORK_DIR/vm"
     run_tasks true
     report "a new VM's dotfiles are removed when a later step fails" directory_removed
+
+    run_tasks true -e dotfiles_local_path=/given
+    report "a new VM's copied local dotfiles are removed when a later step fails" directory_removed
 done
 
 [ "$TESTS_FAILED" -eq 0 ]

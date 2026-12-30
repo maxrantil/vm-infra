@@ -413,6 +413,8 @@ ansible-playbook -i inventory.ini playbook.yml
 
 On a VM that is already in use, commit and push your changes in `~/.dotfiles` first. A re-run stops with an error
 when it finds uncommitted changes, and moves the branch back to the version on GitHub, without unpushed commits.
+With `--test-dotfiles` it does not stop: it overwrites files in `~/.dotfiles`, including `.git`, with those from your
+local directory. Copy your work out of the VM first.
 
 ### Provisioning Logs
 

@@ -3,8 +3,8 @@
 **Date**: 2026-12-30
 **PRs**: #136 (ShellCheck), #134 (faster provisioning), #135 (keep existing VMs on failure), #137
 (inventory group and test repairs), #138 (report failed playbook runs), #141
-and #142 (Ansible checks), #144 (Terraform lock file), #146 (keep resized disks),
-PRs #147 (cloud-init script removed) and #148 (keep existing dotfiles)
+and #142 (Ansible checks), #144 (Terraform lock file), #146 (keep resized disks), #147
+(cloud-init script removed) and #148 (keep existing dotfiles)
 **Branch**: `master`
 
 ## ✅ Completed Work
@@ -85,9 +85,11 @@ PRs #147 (cloud-init script removed) and #148 (keep existing dotfiles)
   same run created it
 - `test_existing_dotfiles.sh` runs the playbooks' own dotfiles and rollback tasks in a throwaway directory. It does not
   run in CI. No VM was re-provisioned with this change
-- **Not fixed:** a successful re-run moves the branch in `~/.dotfiles` back to the version on GitHub. Commits that were
-  not pushed disappear from it and are only left in `git reflog`. The README warns about this
-- code-quality-analyzer: PENDING
+- **Not fixed**, but the README warns about both:
+  - A successful re-run moves the branch in `~/.dotfiles` back to the version on GitHub. Commits that were not pushed
+    disappear from it and are only left in `git reflog`
+  - A re-run with `--test-dotfiles` overwrites files there, including `.git`, with those from the host, without an error
+- code-quality-analyzer: 4.5/5 for code, 4.2/5 for tests, 4.0/5 for security, 4.0/5 for documentation, to be scored again
 
 ## 📊 Measurements (2 GB, 2 vCPU VM)
 
@@ -143,8 +145,8 @@ PR #148:
 
 ## 🚀 Next Session Priorities
 
-1. Decide what a re-run should do with commits in `~/.dotfiles` that were not pushed: stop with an error, or keep the
-   directory as it is
+1. Decide what a re-run should do with unpushed commits in `~/.dotfiles`, also with `--test-dotfiles`: stop with an
+   error, or keep the directory as it is
 2. Free up space on the host, which is 95% full
 3. Update the pinned Terraform version now and then. It was pinned after the attack on HashiCorp's
    build system on 2026-12-05 (HCSEC-2026-64). On 2026-12-15 HashiCorp reported that all its
@@ -156,7 +158,7 @@ PR #148:
 Read CLAUDE.md to understand our workflow, then continue from PR #148 (a failed re-run keeps existing dotfiles).
 
 **Immediate priority**: Stop a re-run of `provision-vm.sh` from dropping unpushed commits in `~/.dotfiles` (about 1 hour)
-**Context**: Re-provisioning keeps the disks and dotfiles of existing VMs, but push all commits in `~/.dotfiles` first
+**Context**: Re-provisioning keeps the disks of existing VMs, but can still replace work in `~/.dotfiles`. Push it first, and do not use `--test-dotfiles` there
 **Reference docs**: SESSION_HANDOVER.md, docs/MULTI-VM-WORKFLOW.md
 **Ready state**: Clean master, CI passes
 
