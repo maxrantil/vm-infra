@@ -4,7 +4,7 @@
 **PRs**: #136 (ShellCheck), #134 (faster provisioning), #135 (keep existing VMs on failure), #137
 (inventory group and test repairs), #138 (report failed playbook runs), #141
 and #142 (Ansible checks), #144 (Terraform lock file), #146 (keep resized disks),
-PRs #147 (cloud-init script removed) and #NN (keep existing dotfiles)
+PRs #147 (cloud-init script removed) and #148 (keep existing dotfiles)
 **Branch**: `master`
 
 ## ✅ Completed Work
@@ -78,7 +78,7 @@ PRs #147 (cloud-init script removed) and #NN (keep existing dotfiles)
 - code-quality-analyzer: 4.5/5 for code, 4.4/5 for tests, 4.4/5 for security and 4.5/5 for documentation (first 3.0/5)
 - The host disk is 95% full (14 GB free), and VM disks can still grow into that space
 
-## 🔄 Existing Dotfiles, PR #NN
+## 🔄 Existing Dotfiles, PR #148
 
 - A failed re-run deleted `~/.dotfiles` in an existing VM. Uncommitted changes there were enough, because the clone step
   fails on them. Both playbooks now check first whether the directory exists, and the rollback only removes it when the
@@ -136,7 +136,7 @@ PR #146:
 - [x] code-quality-analyzer: scores in the resized disks section, including security
 - [ ] Others, including security-validator: not run
 
-PR #NN:
+PR #148:
 
 - [x] code-quality-analyzer: scores in the existing dotfiles section, including security
 - [ ] Others, including security-validator: not run
@@ -153,7 +153,7 @@ PR #NN:
 ## 📝 Startup Prompt for Next Session
 
 ```text
-Read CLAUDE.md to understand our workflow, then continue from PR #NN (a failed re-run keeps existing dotfiles).
+Read CLAUDE.md to understand our workflow, then continue from PR #148 (a failed re-run keeps existing dotfiles).
 
 **Immediate priority**: Stop a re-run of `provision-vm.sh` from dropping unpushed commits in `~/.dotfiles` (about 1 hour)
 **Context**: Re-provisioning keeps the disks and dotfiles of existing VMs, but push all commits in `~/.dotfiles` first
