@@ -4,7 +4,7 @@
 **PRs**: #136 (ShellCheck), #134 (faster provisioning), #135 (keep existing VMs on failure), #137
 (inventory group and test repairs), #138 (report failed playbook runs), #141
 and #142 (Ansible checks), #144 (Terraform lock file), #146 (keep resized disks), #147
-(cloud-init script removed), #148 (keep existing dotfiles) and #NN (stop before overwriting them)
+(cloud-init script removed), #148 (keep existing dotfiles) and #149 (stop before overwriting them)
 **Branch**: `master`
 
 ## ✅ Completed Work
@@ -85,10 +85,10 @@ and #142 (Ansible checks), #144 (Terraform lock file), #146 (keep resized disks)
   same run created it
 - `test_existing_dotfiles.sh` runs the playbooks' own dotfiles and rollback tasks in a throwaway directory. It does not
   run in CI. No VM was re-provisioned with this change
-- PR #NN closes the two gaps it left: a successful re-run dropped unpushed commits, and `--test-dotfiles` overwrote the directory
+- PR #149 closes the two gaps it left: a successful re-run dropped unpushed commits, and `--test-dotfiles` overwrote the directory
 - code-quality-analyzer: 4.5/5 for code, 4.4/5 for tests, 4.2/5 for security and 4.6/5 for documentation (first 4.0/5)
 
-## 🔄 Unsaved Dotfiles, PR #NN
+## 🔄 Unsaved Dotfiles, PR #149
 
 - A re-run on an existing VM stops when `~/.dotfiles` there has uncommitted changes, unpushed commits or stashes. The check
   is in `pre_tasks`, so nothing has changed yet, and the rescue message that recommends destroying the VM does not appear
@@ -151,7 +151,7 @@ PR #148:
 - [x] code-quality-analyzer: scores in the existing dotfiles section, including security
 - [ ] Others, including security-validator: not run
 
-PR #NN:
+PR #149:
 
 - [x] code-quality-analyzer: scores in the unsaved dotfiles section, including security
 - [ ] Others, including security-validator: not run
@@ -167,7 +167,7 @@ PR #NN:
 ## 📝 Startup Prompt for Next Session
 
 ```text
-Read CLAUDE.md to understand our workflow, then continue from PR #NN (a re-run stops before it overwrites unsaved dotfiles).
+Read CLAUDE.md to understand our workflow, then continue from PR #149 (a re-run stops before it overwrites unsaved dotfiles).
 
 **Immediate priority**: Test re-running `provision-vm.sh` on a temporary VM, with approval because it creates a VM (about 1 hour)
 **Context**: Re-provisioning keeps the disks of existing VMs and stops when their `~/.dotfiles` has unsaved work; tested without a VM so far
