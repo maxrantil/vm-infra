@@ -79,7 +79,7 @@ Tried and dropped: Terraform `wait_for_lease` gave no gain (guest boot is the li
 
 **Tests**: The scripts that need no VM, `test_rollback_integration.sh`, `test_vm_ssh.sh` and the setup of a new
 VM have passed since PR #142.
-`test-cloudinit.sh` was removed (PR #NN): it could not run, and with a username supplied it reported success after
+`test-cloudinit.sh` was removed (PR #147): it could not run, and with a username supplied it reported success after
 the first of nine checks. `test_vm_ssh.sh` and the setup of a VM cover cloud-init, SSH login and sudo.
 `test_rollback_integration.sh` runs again after repairs: it now sets the username,
 gives each VM its own workspace, and works on a private copy of the playbook.
