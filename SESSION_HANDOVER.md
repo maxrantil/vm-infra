@@ -43,7 +43,7 @@
 - code-quality-analyzer: 4.4/5 for code, 4.3/5 for security, 4.2/5 for tests (first 3.0/5) and
   4.6/5 for documentation (first 4.2/5)
 
-## ✅ Terraform Lock File, PR #144 (2026-12-30)
+## ✅ Terraform Lock File, PR #144 (merged 2026-12-30)
 
 - `terraform/.terraform.lock.hcl` is committed, so every copy uses the provider versions of the VM tests above:
   libvirt 0.8.3, local 2.9.1 and null 3.3.2
@@ -55,8 +55,8 @@
   with the changed `provision-vm.sh`
 - After pulling this, run one of the scripts or `terraform -chdir=terraform init` while online. The aliases that
   call Terraform directly, such as `vmplan`, do not install the providers
-- code-quality-analyzer: first 4.2/5 for code, 3.5/5 for tests, 4.4/5 for security and 4.5/5 for
-  documentation. The tests then only read the scripts; they now run them
+- code-quality-analyzer: 4.5/5 for code, 4.3/5 for tests (first 3.5/5), 4.5/5 for security and 4.6/5 for
+  documentation
 
 ## 📊 Measurements (2 GB, 2 vCPU VM)
 
