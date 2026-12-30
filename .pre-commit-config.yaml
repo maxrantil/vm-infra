@@ -393,7 +393,7 @@ repos:
       # -------------------------------------------------------------------------
       - id: dotfiles-tests
         name: Local dotfiles feature tests
-        description: Run comprehensive test suite (66 tests) before commit
+        description: Run comprehensive test suite (69 tests) before commit
         entry: tests/test_local_dotfiles.sh
         language: script
         pass_filenames: false
