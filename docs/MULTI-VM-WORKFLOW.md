@@ -283,11 +283,10 @@ The `destroy-vm.sh` script handles workspace cleanup automatically:
 **Manual destruction** (if needed):
 
 ```bash
-# Switch to VM's workspace
-cd terraform && terraform workspace select work-vm-1
-
-# Destroy resources
-terraform destroy -auto-approve -var="vm_name=work-vm-1"
+# Destroy resources in the VM's workspace, and stop if it cannot be selected
+cd terraform
+terraform workspace select work-vm-1 &&
+    terraform destroy -var="vm_name=work-vm-1" -var="vm_username=<username>"
 
 # Clean up workspace
 terraform workspace select default
