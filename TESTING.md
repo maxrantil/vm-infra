@@ -98,10 +98,12 @@ Despite the retrospective approach, all tests meet high quality standards:
 ./tests/test_local_dotfiles.sh
 ```
 
-They need `ansible-core`, `detect-secrets`, `jq` and `pre-commit`. Without Terraform, the few checks
+They need `ansible-core`, `detect-secrets`, `git`, `jq`, `pre-commit`, PyYAML and the collections in
+`ansible/requirements.yml`. Without Terraform, the few checks
 that need it are skipped. CI runs the same command for every pull request, without Terraform.
 
-New `tests/test_*.sh` scripts are included automatically.
+New `tests/test_*.sh` scripts are included automatically. The runner skips scripts that need a VM by name, so
+call those `test_vm_ssh*` or `test_rollback_integration*`, or add their name to it.
 
 ### Tests With Real VMs
 
@@ -110,6 +112,7 @@ These create, start or stop real VMs, so they run only by hand:
 - `tests/test_rollback_integration.sh` (about 40 minutes, see [README.md](README.md))
 - `tests/test_vm_ssh.sh` (about 20 minutes)
 - `tests/test_vm_ssh_helper.sh` (uses and restarts a VM named `work-vm-1`)
+- `tests/test_vm_ssh_single.sh` and `tests/test_rollback_integration_test*_only.sh` (one test each)
 
 ## Pre-commit Hooks
 
@@ -127,7 +130,7 @@ pre-commit install --hook-type commit-msg
 
 When you commit changes, the following tests run automatically:
 
-- **Local dotfiles test suite** (66 tests) - Validates `--test-dotfiles` feature
+- **Local dotfiles test suite** (69 tests) - Validates `--test-dotfiles` feature
 - **Security checks** - Detects secrets, validates file permissions
 - **Code quality** - Shellcheck, yamllint, markdownlint
 - **Terraform validation** - Ensures infrastructure code is valid

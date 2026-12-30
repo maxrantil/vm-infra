@@ -105,11 +105,15 @@ and #150 (tests in CI)
 
 - `tests/run_without_vm.sh` runs all test scripts that need no VM, in CI too (37 seconds there). New scripts are
   included automatically. Terraform is not installed in CI, so the few checks that need it are skipped there
-- `test_cloudinit_iso.sh` replaces three scripts that called `create-cloudinit-iso.sh` without a username, so
-  their security checks could pass for the wrong reason. They also deleted the ISO of any VM named `test-*`
+- `test_cloudinit_iso.sh` replaces three scripts. Two called `create-cloudinit-iso.sh` without a username, so
+  their security checks could pass for the wrong reason. All three deleted the ISO of any VM named `test-*`
 - `test_local_dotfiles.sh` runs to the end after a failure and ignores the Git variables of commit hooks. Before,
   committing from a Git worktree set `core.bare=true` in the main repository. If `git status` says "must be run in a
   work tree", run `git config core.bare false`
+- Fixed: a crafted comment in the SSH key could run commands as root while a VM was created, because
+  `create-cloudinit-iso.sh` passed it to `sed` unescaped. Not tried on a real VM; the sandbox test covers it
+- code-quality-analyzer: 4.0/5 for code, 4.0/5 for tests, 4.5/5 for security and 4.3/5 for documentation. It found
+  the bug above, and that the runner could pass when tests did not run. Both fixed, not scored again
 - `issues/troubleshooting-docs.md` still shows a disk argument that `provision-vm.sh` does not have. It is an old
   issue draft; the README has the correct command
 
@@ -172,7 +176,8 @@ PR #149:
 
 PR #150:
 
-- [ ] code-quality-analyzer: pending
+- [x] code-quality-analyzer: scores in the tests in CI section, including security
+- [ ] Others, including security-validator: not run
 
 ## 🚀 Next Session Priorities
 
