@@ -621,6 +621,9 @@ Error: Failed to query available provider packages
 
 **Cause**: Terraform providers not installed, or the registry cannot be reached
 
+The scripts install the providers when needed. That takes a network connection the first time, and again
+after a `git pull` that changes `terraform/.terraform.lock.hcl`.
+
 **Solution**:
 
 ```bash

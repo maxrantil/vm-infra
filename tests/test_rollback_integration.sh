@@ -115,7 +115,7 @@ provision_test_vm() {
 
     # Install the providers of the lock file if they are missing or have other versions
     if ! terraform validate > /dev/null 2>&1; then
-        terraform init -input=false > /dev/null 2>&1 || return 1
+        terraform init -input=false -lockfile=readonly > /dev/null 2>&1 || return 1
     fi
 
     local terraform_vars=(

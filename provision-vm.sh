@@ -307,7 +307,7 @@ cd "$TERRAFORM_DIR"
 
 # Install the providers of the lock file if they are missing or have other versions
 if ! terraform validate > /dev/null 2>&1; then
-    terraform init -input=false
+    terraform init -input=false -lockfile=readonly
 fi
 
 # Create or select Terraform workspace for this VM (multi-VM support)

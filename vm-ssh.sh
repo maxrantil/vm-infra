@@ -98,7 +98,7 @@ get_vm_username() {
     # Install the providers of the lock file if they are missing or have other versions
     # Listing workspaces is the fastest command that needs them; stdout is for the username only
     if ! (cd "$terraform_dir" && terraform workspace list > /dev/null 2>&1); then
-        (cd "$terraform_dir" && terraform init -input=false >&2) || return 1
+        (cd "$terraform_dir" && terraform init -input=false -lockfile=readonly >&2) || return 1
     fi
 
     # Capture original workspace for cleanup

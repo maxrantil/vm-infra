@@ -50,9 +50,13 @@
 - Terraform refuses to run while other versions are installed. `provision-vm.sh`, `destroy-vm.sh` and
   `vm-ssh.sh` now run `terraform init` in that case. Before, the first did so only without `.terraform`
 - To update the providers: `terraform -chdir=terraform init -upgrade`, test, commit the changed lock file
-- `test_terraform_lock.sh` checks this. `destroy-vm.sh` and the username lookup of `vm-ssh.sh` were tried with
-  the wrong providers installed; no VM was created with the changed `provision-vm.sh`
-- code-quality-analyzer: pending
+- `test_terraform_lock.sh` runs the three scripts with a stand-in Terraform. `destroy-vm.sh` and the username
+  lookup of `vm-ssh.sh` were also tried with the real one and the wrong providers installed. No VM was created
+  with the changed `provision-vm.sh`
+- After pulling this, run one of the scripts or `terraform -chdir=terraform init` while online. The aliases that
+  call Terraform directly, such as `vmplan`, do not install the providers
+- code-quality-analyzer: first 4.2/5 for code, 3.5/5 for tests, 4.4/5 for security and 4.5/5 for
+  documentation. The tests then only read the scripts; they now run them
 
 ## 📊 Measurements (2 GB, 2 vCPU VM)
 
