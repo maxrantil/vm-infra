@@ -1,8 +1,8 @@
-# Session Handoff: Faster Provisioning and Safer Re-runs
+# Session Handoff: Faster Provisioning, Safer Re-runs and Ansible Checks
 
-**Date**: 2026-12-28
+**Date**: 2026-12-30
 **PRs**: #136 (ShellCheck), #134 (faster provisioning), #135 (keep existing VMs on failure), #137
-(inventory group and test repairs), #138 (report failed playbook runs)
+(inventory group and test repairs), #138 (report failed playbook runs), #141 and #142 (Ansible checks)
 **Branch**: `master`
 
 ## ✅ Completed Work
@@ -20,9 +20,9 @@
 - 66 `command | grep -q` races fixed, so CI's ShellCheck passes again
 - `test_inventory_fragments.sh` no longer deletes the real `ansible/inventory.d/*.ini`
 
-## 🔄 In Progress: Issue #140, PR #142 (2026-12-28)
+## ✅ Issue #140: Ansible Checks, PRs #141 and #142 (merged 2026-12-30)
 
-- PR #141 was merged: the Ansible checks run again, and Terraform is pinned to 1.17.3
+- PR #141: the Ansible checks run again, and Terraform is pinned to 1.17.3
 - `ansible/requirements.yml` lists `ansible.posix`, which the shared workflow installs since
   `maxrantil/.github` PR #64
 - `playbook.yml` passes ansible-lint (86 findings before). Almost all changes are full module names,
@@ -59,7 +59,8 @@ Tried and dropped: Terraform `wait_for_lease` gave no gain (guest boot is the li
 
 ## 🎯 Current Project State
 
-**Tests** (`master`, before PR #142): All suites pass locally, including the four that used to fail.
+**Tests**: Before PR #142 all suites passed locally, including the four that used to fail. Since then only the
+seven scripts that read the playbook without a VM and one setup of a new VM have run.
 `test_rollback_integration.sh` runs again after repairs: it now sets the username,
 gives each VM its own workspace, and works on a private copy of the playbook.
 `test_vm_ssh.sh` is repaired too. Both suites pass on real VMs.
@@ -72,8 +73,10 @@ gives each VM its own workspace, and works on a private copy of the playbook.
 
 ## 🚀 Next Session Priorities
 
-1. Merge PR #142 with Doctor Hubert's approval, which completes issue #140
-2. Run `test_rollback_integration.sh` when there is memory for its VMs
+1. Run `test_rollback_integration.sh` when there is memory for its VMs. It has not run since PR #142 changed
+   the playbook
+2. Decide whether to commit `terraform/.terraform.lock.hcl`. Git ignores it, so a new clone can get other
+   provider versions than the tested ones
 3. Update the pinned Terraform version now and then. It was pinned after the attack on HashiCorp's
    build system on 2026-12-05 (HCSEC-2026-64). On 2026-12-15 HashiCorp reported that all its
    published releases are authentic and that it found no evidence of stolen signing keys
@@ -81,12 +84,12 @@ gives each VM its own workspace, and works on a private copy of the playbook.
 ## 📝 Startup Prompt for Next Session
 
 ```text
-Read CLAUDE.md to understand our workflow, then continue from the provisioning speed and safety work (complete, PRs #134 to #138).
+Read CLAUDE.md to understand our workflow, then continue from Issue #140 completion (the Ansible checks pass, PRs #141 and #142).
 
-**Immediate priority**: Merge PR #142 if that is approved
+**Immediate priority**: Run `test_rollback_integration.sh`, with approval because it creates several VMs (about 1 hour)
 **Context**: Provisioning takes about 5 minutes, and failed runs are reported as failures without destroying existing VMs
 **Reference docs**: SESSION_HANDOVER.md, tests/test_playbook_failure_status.sh
-**Ready state**: Clean master; PR #142 open, its tests without a VM pass and a new VM was set up from it, `test_rollback_integration.sh` has not run
+**Ready state**: Clean master; all checks pass and a new VM was set up from the PR #142 branch
 
-**Expected scope**: To be agreed for the next task
+**Expected scope**: The rollback tests pass with the current playbook, or their failures are fixed
 ```
