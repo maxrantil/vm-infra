@@ -23,12 +23,11 @@ vm_disk_block() {
     sed -n '/^resource "libvirt_volume" "vm_disk"/,/^}/p' "$MAIN_TF"
 }
 
-ignores_base_image_changes() {
-    grep -qE 'ignore_changes\s*=\s*\[.*base_volume_name.*\]' <<< "$(vm_disk_block)"
-}
-
-ignores_size_changes() {
-    grep -qE 'ignore_changes\s*=\s*\[(.*[ ,])?size[], ]' <<< "$(vm_disk_block)"
+# Reads the list without comments, on one line or several
+ignores_changes_to() {
+    local block
+    block="$(vm_disk_block | sed 's/#.*//; s://.*::' | tr '\n\t' '  ')"
+    grep -qE "ignore_changes *= *\[([^]]*[ ,])?$1 *[],]" <<< "$block"
 }
 
 base_image_is_dated() {
@@ -39,8 +38,8 @@ docs_never_delete_base_image() {
     ! grep -rnE 'vol-delete +ubuntu-[0-9.]+-base' "$PROJECT_ROOT/docs" "$PROJECT_ROOT/README.md"
 }
 
-check "Existing VM disks survive a base image change" ignores_base_image_changes
-check "Existing VM disks survive a size mismatch" ignores_size_changes
+check "Existing VM disks survive a base image change" ignores_changes_to base_volume_name
+check "Existing VM disks survive a size mismatch" ignores_changes_to size
 check "Base image filename carries its release date" base_image_is_dated
 check "Docs never instruct deleting a base image" docs_never_delete_base_image
 
