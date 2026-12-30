@@ -17,6 +17,7 @@ TEST_MODE="${TEST_MODE:-0}"
 DOTFILES_LOCAL_PATH=""
 MINIMAL_TEST=0
 KEEP_ON_FAILURE=0
+ANSIBLE_OPTIONS=()
 POSITIONAL_ARGS=()
 
 while [[ $# -gt 0 ]]; do
@@ -24,7 +25,7 @@ while [[ $# -gt 0 ]]; do
         --test-dotfiles)
             if [ -z "${2:-}" ]; then
                 echo -e "${RED}[ERROR] --test-dotfiles flag requires a path argument${NC}" >&2
-                echo "Usage: $0 <vm-name> <username> [memory] [vcpus] [--test-dotfiles <path>] [--minimal-test] [--dry-run] [--keep-on-failure]" >&2
+                echo "Usage: $0 <vm-name> <username> [memory] [vcpus] [--test-dotfiles <path>] [--minimal-test] [--dry-run] [--keep-on-failure] [--overwrite-dotfiles]" >&2
                 exit 1
             fi
             DOTFILES_LOCAL_PATH="$2"
@@ -42,9 +43,13 @@ while [[ $# -gt 0 ]]; do
             KEEP_ON_FAILURE=1
             shift
             ;;
+        --overwrite-dotfiles)
+            ANSIBLE_OPTIONS+=(-e dotfiles_overwrite=true)
+            shift
+            ;;
         -*)
             echo -e "${RED}[ERROR] Unknown flag: $1${NC}" >&2
-            echo "Usage: $0 <vm-name> <username> [memory] [vcpus] [--test-dotfiles <path>] [--minimal-test] [--dry-run] [--keep-on-failure]" >&2
+            echo "Usage: $0 <vm-name> <username> [memory] [vcpus] [--test-dotfiles <path>] [--minimal-test] [--dry-run] [--keep-on-failure] [--overwrite-dotfiles]" >&2
             exit 1
             ;;
         *)
@@ -60,7 +65,7 @@ set -- "${POSITIONAL_ARGS[@]}"
 # Require VM name and username
 if [ -z "${1:-}" ]; then
     echo -e "${RED}[ERROR] Missing required argument: vm-name${NC}" >&2
-    echo "Usage: $0 <vm-name> <username> [memory] [vcpus] [--test-dotfiles <path>] [--minimal-test] [--dry-run] [--keep-on-failure]" >&2
+    echo "Usage: $0 <vm-name> <username> [memory] [vcpus] [--test-dotfiles <path>] [--minimal-test] [--dry-run] [--keep-on-failure] [--overwrite-dotfiles]" >&2
     echo "" >&2
     echo "Example: $0 work-vm developer 4096 2" >&2
     exit 1
@@ -68,7 +73,7 @@ fi
 
 if [ -z "${2:-}" ]; then
     echo -e "${RED}[ERROR] Missing required argument: username${NC}" >&2
-    echo "Usage: $0 <vm-name> <username> [memory] [vcpus] [--test-dotfiles <path>] [--minimal-test] [--dry-run] [--keep-on-failure]" >&2
+    echo "Usage: $0 <vm-name> <username> [memory] [vcpus] [--test-dotfiles <path>] [--minimal-test] [--dry-run] [--keep-on-failure] [--overwrite-dotfiles]" >&2
     echo "" >&2
     echo "Example: $0 work-vm developer 4096 2" >&2
     exit 1
@@ -420,7 +425,7 @@ cd "$ANSIBLE_DIR"
 
 # Use --limit to only provision the new VM, not all VMs in inventory
 # This prevents failures on other VMs from blocking this provisioning
-if ! ansible-playbook -i inventory.ini "$PLAYBOOK" --limit "$VM_IP"; then
+if ! ansible-playbook -i inventory.ini "$PLAYBOOK" --limit "$VM_IP" "${ANSIBLE_OPTIONS[@]}"; then
     echo "" >&2
     echo -e "${RED}[ERROR] Ansible provisioning failed${NC}" >&2
     echo "" >&2
