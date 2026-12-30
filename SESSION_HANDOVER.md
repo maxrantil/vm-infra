@@ -1,8 +1,9 @@
-# Session Handoff: Faster Provisioning, Safer Re-runs and Ansible Checks
+# Session Handoff: Faster Provisioning, Safer Re-runs, Ansible Checks and Terraform Lock File
 
 **Date**: 2026-12-30
 **PRs**: #136 (ShellCheck), #134 (faster provisioning), #135 (keep existing VMs on failure), #137
-(inventory group and test repairs), #138 (report failed playbook runs), #141 and #142 (Ansible checks)
+(inventory group and test repairs), #138 (report failed playbook runs), #141
+and #142 (Ansible checks), #144 (Terraform lock file)
 **Branch**: `master`
 
 ## ✅ Completed Work
@@ -77,7 +78,8 @@ Tried and dropped: Terraform `wait_for_lease` gave no gain (guest boot is the li
 ## 🎯 Current Project State
 
 **Tests**: The scripts that need no VM, `test_rollback_integration.sh`, `test_vm_ssh.sh` and the setup of a new
-VM have passed since PR #142. `test-cloudinit.sh` cannot pass: it does not set the required `vm_username`.
+VM have passed since PR #142. `test-cloudinit.sh` is broken: it does not set the required `vm_username`, and with
+one supplied it stops after the first check, still reports success and can leave its VM behind.
 `test_rollback_integration.sh` runs again after repairs: it now sets the username,
 gives each VM its own workspace, and works on a private copy of the playbook.
 `test_vm_ssh.sh` is repaired too.
@@ -92,7 +94,12 @@ PRs #134 to #138:
 
 PR #142:
 
-- [x] code-quality-analyzer: scores above, including security
+- [x] code-quality-analyzer: scores in the Ansible section, including security
+- [ ] Others, including security-validator: not run
+
+PR #144:
+
+- [x] code-quality-analyzer: scores in the Terraform lock file section, including security
 - [ ] Others, including security-validator: not run
 
 ## 🚀 Next Session Priorities
@@ -109,8 +116,8 @@ Read CLAUDE.md to understand our workflow, then continue from PR #144 (the Terra
 
 **Immediate priority**: Decide whether to repair or delete `test-cloudinit.sh` (about 30 minutes)
 **Context**: Provisioning takes about 5 minutes, and failed runs are reported as failures without destroying existing VMs
-**Reference docs**: SESSION_HANDOVER.md, tests/test_playbook_failure_status.sh
+**Reference docs**: SESSION_HANDOVER.md, test-cloudinit.sh, tests/test_vm_ssh.sh
 **Ready state**: Clean master; CI passes, and so do the rollback and SSH tests on real VMs
 
-**Expected scope**: `test-cloudinit.sh` is gone or passes
+**Expected scope**: `test-cloudinit.sh` is gone, or runs all its checks, fails when one fails and deletes its VM
 ```
