@@ -610,6 +610,22 @@ nproc
 ./destroy-vm.sh sandbox-vm
 ```
 
+### Growing a VM Disk
+
+`disk_size` applies to new VMs only. An existing disk can grow while its VM runs,
+but it cannot shrink. Give the new total size, not the amount to add:
+
+```bash
+# On the host: check the current size and the free space, then grow the disk
+sudo virsh domblkinfo <vm-name> vda --human
+df -h /var/lib/libvirt/images
+sudo virsh blockresize <vm-name> vda 42G
+
+# In the VM: extend the partition and the filesystem
+sudo growpart /dev/vda 1
+sudo resize2fs /dev/vda1
+```
+
 ### Updating the Base Image
 
 New VMs provision faster when the base image is recent. Existing VM disks are

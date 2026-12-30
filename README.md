@@ -139,11 +139,14 @@ Create `terraform/terraform.tfvars` (gitignored):
 vm_name = "dev-vm"
 memory = 4096          # MB
 vcpus = 2
-disk_size = 21474836480  # 20GB in bytes
+disk_size = 21474836480  # 20GB in bytes, new VMs only
 
 # Optional: override SSH key
 # ssh_public_key_file = "~/.ssh/custom_key.pub"
 ```
+
+To grow the disk of an existing VM, see
+[Growing a VM Disk](docs/MULTI-VM-WORKFLOW.md#growing-a-vm-disk).
 
 ### Cloud-init
 
@@ -749,7 +752,7 @@ virsh pool-info default
 virsh vol-list default
 virsh vol-delete <old-image> default
 
-# Or provision with smaller disk (requires terraform.tfvars modification)
+# Or provision a new VM with a smaller disk (requires terraform.tfvars modification)
 # Edit terraform/terraform.tfvars:
 # disk_size = 10737418240  # 10GB instead of default 20GB
 terraform -chdir=terraform apply -var="vm_name=<vm-name>" -var="disk_size=10737418240"

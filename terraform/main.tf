@@ -42,7 +42,7 @@ variable "vcpus" {
 }
 
 variable "disk_size" {
-  description = "Disk size in bytes"
+  description = "Disk size in bytes (new VMs only, existing disks keep their size)"
   type        = number
   default     = 21474836480 # 20GB
 }
