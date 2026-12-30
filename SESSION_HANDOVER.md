@@ -78,7 +78,7 @@ and #142 (Ansible checks), #144 (Terraform lock file), #146 (keep resized disks)
 - code-quality-analyzer: 4.5/5 for code, 4.4/5 for tests, 4.4/5 for security and 4.5/5 for documentation (first 3.0/5)
 - The host disk is 95% full (14 GB free), and VM disks can still grow into that space
 
-## 🔄 Existing Dotfiles, PR #148
+## ✅ Existing Dotfiles, PR #148 (merged 2026-12-30)
 
 - A failed re-run deleted `~/.dotfiles` in an existing VM. Uncommitted changes there were enough, because the clone step
   fails on them. Both playbooks now check first whether the directory exists, and the rollback only removes it when the
@@ -89,7 +89,7 @@ and #142 (Ansible checks), #144 (Terraform lock file), #146 (keep resized disks)
   - A successful re-run moves the branch in `~/.dotfiles` back to the version on GitHub. Commits that were not pushed
     disappear from it and are only left in `git reflog`
   - A re-run with `--test-dotfiles` overwrites files there, including `.git`, with those from the host, without an error
-- code-quality-analyzer: 4.5/5 for code, 4.2/5 for tests, 4.0/5 for security, 4.0/5 for documentation, to be scored again
+- code-quality-analyzer: 4.5/5 for code, 4.4/5 for tests, 4.2/5 for security and 4.6/5 for documentation (first 4.0/5)
 
 ## 📊 Measurements (2 GB, 2 vCPU VM)
 
