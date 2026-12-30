@@ -1246,8 +1246,8 @@ test_terraform_validation_rejects_relative_paths() {
     terraform_dir=$(cd "$SCRIPT_DIR/../terraform" && pwd)
 
     # Initialize terraform if needed (in subshell)
-    if [[ ! -d "$terraform_dir/.terraform" ]]; then
-        (cd "$terraform_dir" && terraform init > /dev/null 2>&1)
+    if ! (cd "$terraform_dir" && terraform validate > /dev/null 2>&1); then
+        (cd "$terraform_dir" && terraform init -input=false -lockfile=readonly > /dev/null 2>&1)
     fi
 
     # Create test tfvars file with relative path (should be rejected)
@@ -1291,8 +1291,8 @@ test_terraform_validation_accepts_absolute_paths() {
     local terraform_dir
     terraform_dir=$(cd "$SCRIPT_DIR/../terraform" && pwd)
 
-    if [[ ! -d "$terraform_dir/.terraform" ]]; then
-        (cd "$terraform_dir" && terraform init > /dev/null 2>&1)
+    if ! (cd "$terraform_dir" && terraform validate > /dev/null 2>&1); then
+        (cd "$terraform_dir" && terraform init -input=false -lockfile=readonly > /dev/null 2>&1)
     fi
 
     # Create test tfvars file with absolute path (should be accepted)
@@ -1334,8 +1334,8 @@ test_terraform_validation_accepts_empty_path() {
     local terraform_dir
     terraform_dir=$(cd "$SCRIPT_DIR/../terraform" && pwd)
 
-    if [[ ! -d "$terraform_dir/.terraform" ]]; then
-        (cd "$terraform_dir" && terraform init > /dev/null 2>&1)
+    if ! (cd "$terraform_dir" && terraform validate > /dev/null 2>&1); then
+        (cd "$terraform_dir" && terraform init -input=false -lockfile=readonly > /dev/null 2>&1)
     fi
 
     # Create test tfvars file with empty path (should be accepted)

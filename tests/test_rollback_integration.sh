@@ -113,9 +113,9 @@ provision_test_vm() {
 
     cd "$PROJECT_ROOT/terraform" || return 1
 
-    # Initialize terraform if needed
-    if [[ ! -d ".terraform" ]]; then
-        terraform init -upgrade > /dev/null 2>&1 || return 1
+    # Install the providers of the lock file if they are missing or have other versions
+    if ! terraform validate > /dev/null 2>&1; then
+        terraform init -input=false -lockfile=readonly > /dev/null 2>&1 || return 1
     fi
 
     local terraform_vars=(

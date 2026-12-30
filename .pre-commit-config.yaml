@@ -411,7 +411,7 @@ repos:
         args:
           - --baseline
           - .secrets.baseline
-        exclude: (package-lock.json|tests/test_precommit_secrets.sh)
+        exclude: (package-lock.json|\.terraform\.lock\.hcl|tests/test_precommit_secrets.sh)
 
   # =============================================================================
   # TERRAFORM/INFRASTRUCTURE (local only - CI has dedicated Terraform workflow)

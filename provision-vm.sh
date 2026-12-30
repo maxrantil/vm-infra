@@ -305,9 +305,9 @@ echo ""
 echo -e "${YELLOW}Step 1: Creating VM with Terraform...${NC}"
 cd "$TERRAFORM_DIR"
 
-# Initialize if needed
-if [ ! -d ".terraform" ]; then
-    terraform init
+# Install the providers of the lock file if they are missing or have other versions
+if ! terraform validate > /dev/null 2>&1; then
+    terraform init -input=false -lockfile=readonly
 fi
 
 # Create or select Terraform workspace for this VM (multi-VM support)

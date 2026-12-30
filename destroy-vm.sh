@@ -21,6 +21,11 @@ echo ""
 
 cd "$TERRAFORM_DIR"
 
+# Install the providers of the lock file if they are missing or have other versions
+if ! terraform validate > /dev/null 2>&1; then
+    terraform init -input=false -lockfile=readonly
+fi
+
 # Select workspace for this VM (multi-VM support)
 echo -e "${YELLOW}Selecting Terraform workspace: $VM_NAME${NC}"
 if terraform workspace list | grep -q "^\*\?\s*${VM_NAME}$"; then

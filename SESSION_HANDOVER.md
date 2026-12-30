@@ -37,11 +37,26 @@
 - `test_playbook_edits.sh` checks the edits that `test_rollback_integration.sh` makes to the playbook.
   Renaming `yes` to `true` had broken two of them; fixed
 - The seven test scripts that read the playbook without a VM pass. They do not run in CI.
-  `test_rollback_integration.sh` needs real VMs and was not run for this change
+  `test_rollback_integration.sh` passed 6/6 on real VMs after the merge (2026-12-30, 36 minutes)
 - Tested on a real VM on 2026-12-30 (2 GB, deleted afterwards): `provision-vm.sh` finished in 228 seconds
   with 46 tasks ok and none failed, and a second playbook run also finished without failures
 - code-quality-analyzer: 4.4/5 for code, 4.3/5 for security, 4.2/5 for tests (first 3.0/5) and
   4.6/5 for documentation (first 4.2/5)
+
+## ✅ Terraform Lock File, PR #144 (merged 2026-12-30)
+
+- `terraform/.terraform.lock.hcl` is committed, so every copy uses the provider versions of the VM tests above:
+  libvirt 0.8.3, local 2.9.1 and null 3.3.2
+- Terraform refuses to run while other versions are installed. `provision-vm.sh`, `destroy-vm.sh` and
+  `vm-ssh.sh` now run `terraform init` in that case. Before, the first did so only without `.terraform`
+- To update the providers: `terraform -chdir=terraform init -upgrade`, test, commit the changed lock file
+- `test_terraform_lock.sh` runs the three scripts with a stand-in Terraform. `destroy-vm.sh` and the username
+  lookup of `vm-ssh.sh` were also tried with the real one and the wrong providers installed. No VM was created
+  with the changed `provision-vm.sh`
+- After pulling this, run one of the scripts or `terraform -chdir=terraform init` while online. The aliases that
+  call Terraform directly, such as `vmplan`, do not install the providers
+- code-quality-analyzer: 4.5/5 for code, 4.3/5 for tests (first 3.5/5), 4.5/5 for security and 4.6/5 for
+  documentation
 
 ## 📊 Measurements (2 GB, 2 vCPU VM)
 
@@ -59,11 +74,11 @@ Tried and dropped: Terraform `wait_for_lease` gave no gain (guest boot is the li
 
 ## 🎯 Current Project State
 
-**Tests**: Before PR #142 all suites passed locally, including the four that used to fail. Since then only the
-seven scripts that read the playbook without a VM and one setup of a new VM have run.
+**Tests**: Before PR #142 all suites passed locally, including the four that used to fail. Since then the
+scripts that need no VM, `test_rollback_integration.sh` and one setup of a new VM have passed.
 `test_rollback_integration.sh` runs again after repairs: it now sets the username,
 gives each VM its own workspace, and works on a private copy of the playbook.
-`test_vm_ssh.sh` is repaired too. Both suites passed on real VMs before PR #142; neither has run since.
+`test_vm_ssh.sh` is repaired too. It passed on a real VM before PR #142 and has not run since.
 
 ### Agent Validation Status
 
@@ -80,23 +95,21 @@ PR #142:
 
 ## 🚀 Next Session Priorities
 
-1. Run `test_rollback_integration.sh`, which has not run since PR #142 changed the playbook. It creates one
-   2 GB VM at a time and takes 15 to 30 minutes
-2. Decide whether to commit `terraform/.terraform.lock.hcl`. Git ignores it, so a new clone can get other
-   provider versions than the tested ones
-3. Update the pinned Terraform version now and then. It was pinned after the attack on HashiCorp's
+1. Run `test_vm_ssh.sh`, which has not run since PR #142 changed the playbook and PR #144 changed `vm-ssh.sh`.
+   It creates a VM
+2. Update the pinned Terraform version now and then. It was pinned after the attack on HashiCorp's
    build system on 2026-12-05 (HCSEC-2026-64). On 2026-12-15 HashiCorp reported that all its
    published releases are authentic and that it found no evidence of stolen signing keys
 
 ## 📝 Startup Prompt for Next Session
 
 ```text
-Read CLAUDE.md to understand our workflow, then continue from Issue #140 completion (the Ansible checks pass, PRs #141 and #142).
+Read CLAUDE.md to understand our workflow, then continue from PR #144 (the Terraform lock file is committed).
 
-**Immediate priority**: Run `test_rollback_integration.sh`, with approval because it creates VMs (15 to 30 minutes)
+**Immediate priority**: Run `test_vm_ssh.sh`, with approval because it creates a VM (about 15 minutes)
 **Context**: Provisioning takes about 5 minutes, and failed runs are reported as failures without destroying existing VMs
 **Reference docs**: SESSION_HANDOVER.md, tests/test_playbook_failure_status.sh
-**Ready state**: Clean master; CI passes and a new VM was set up from the PR #142 branch
+**Ready state**: Clean master; CI and the rollback tests on real VMs pass
 
-**Expected scope**: The rollback tests pass with the current playbook, or their failures are fixed
+**Expected scope**: The SSH tests pass with the current scripts, or their failures are fixed
 ```
