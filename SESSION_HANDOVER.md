@@ -51,8 +51,10 @@
   `vm-ssh.sh` now run `terraform init` in that case. Before, the first did so only without `.terraform`
 - To update the providers: `terraform -chdir=terraform init -upgrade`, test, commit the changed lock file
 - `test_terraform_lock.sh` runs the three scripts with a stand-in Terraform. `destroy-vm.sh` and the username
-  lookup of `vm-ssh.sh` were also tried with the real one and the wrong providers installed. No VM was created
-  with the changed `provision-vm.sh`
+  lookup of `vm-ssh.sh` were also tried with the real one and the wrong providers installed
+- Tested on real VMs after the merge (2026-12-30): `provision-vm.sh` installed two missing providers and set up a
+  VM (46 tasks ok, none failed), `vm-ssh.sh` connected to it and `destroy-vm.sh` deleted it.
+  `test_vm_ssh.sh` passed 14 of 14 checks in 22 minutes
 - After pulling this, run one of the scripts or `terraform -chdir=terraform init` while online. The aliases that
   call Terraform directly, such as `vmplan`, do not install the providers
 - code-quality-analyzer: 4.5/5 for code, 4.3/5 for tests (first 3.5/5), 4.5/5 for security and 4.6/5 for
@@ -74,11 +76,11 @@ Tried and dropped: Terraform `wait_for_lease` gave no gain (guest boot is the li
 
 ## 🎯 Current Project State
 
-**Tests**: Before PR #142 all suites passed locally, including the four that used to fail. Since then the
-scripts that need no VM, `test_rollback_integration.sh` and one setup of a new VM have passed.
+**Tests**: The scripts that need no VM, `test_rollback_integration.sh`, `test_vm_ssh.sh` and the setup of a new
+VM have passed since PR #142. `test-cloudinit.sh` cannot pass: it does not set the required `vm_username`.
 `test_rollback_integration.sh` runs again after repairs: it now sets the username,
 gives each VM its own workspace, and works on a private copy of the playbook.
-`test_vm_ssh.sh` is repaired too. It passed on a real VM before PR #142 and has not run since.
+`test_vm_ssh.sh` is repaired too.
 
 ### Agent Validation Status
 
@@ -95,8 +97,7 @@ PR #142:
 
 ## 🚀 Next Session Priorities
 
-1. Run `test_vm_ssh.sh`, which has not run since PR #142 changed the playbook and PR #144 changed `vm-ssh.sh`.
-   It creates a VM
+1. Decide whether to repair or delete `test-cloudinit.sh`. `test_vm_ssh.sh` and the setup of a VM cover most of it
 2. Update the pinned Terraform version now and then. It was pinned after the attack on HashiCorp's
    build system on 2026-12-05 (HCSEC-2026-64). On 2026-12-15 HashiCorp reported that all its
    published releases are authentic and that it found no evidence of stolen signing keys
@@ -106,10 +107,10 @@ PR #142:
 ```text
 Read CLAUDE.md to understand our workflow, then continue from PR #144 (the Terraform lock file is committed).
 
-**Immediate priority**: Run `test_vm_ssh.sh`, with approval because it creates a VM (about 15 minutes)
+**Immediate priority**: Decide whether to repair or delete `test-cloudinit.sh` (about 30 minutes)
 **Context**: Provisioning takes about 5 minutes, and failed runs are reported as failures without destroying existing VMs
 **Reference docs**: SESSION_HANDOVER.md, tests/test_playbook_failure_status.sh
-**Ready state**: Clean master; CI and the rollback tests on real VMs pass
+**Ready state**: Clean master; CI passes, and so do the rollback and SSH tests on real VMs
 
-**Expected scope**: The SSH tests pass with the current scripts, or their failures are fixed
+**Expected scope**: `test-cloudinit.sh` is gone or passes
 ```
