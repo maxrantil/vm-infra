@@ -80,8 +80,8 @@ PR #142:
 
 ## 🚀 Next Session Priorities
 
-1. Run `test_rollback_integration.sh` when there is memory for its VMs. It has not run since PR #142 changed
-   the playbook
+1. Run `test_rollback_integration.sh`, which has not run since PR #142 changed the playbook. It creates one
+   2 GB VM at a time and takes 15 to 30 minutes
 2. Decide whether to commit `terraform/.terraform.lock.hcl`. Git ignores it, so a new clone can get other
    provider versions than the tested ones
 3. Update the pinned Terraform version now and then. It was pinned after the attack on HashiCorp's
@@ -93,7 +93,7 @@ PR #142:
 ```text
 Read CLAUDE.md to understand our workflow, then continue from Issue #140 completion (the Ansible checks pass, PRs #141 and #142).
 
-**Immediate priority**: Run `test_rollback_integration.sh`, with approval because it creates several VMs (about 1 hour)
+**Immediate priority**: Run `test_rollback_integration.sh`, with approval because it creates VMs (15 to 30 minutes)
 **Context**: Provisioning takes about 5 minutes, and failed runs are reported as failures without destroying existing VMs
 **Reference docs**: SESSION_HANDOVER.md, tests/test_playbook_failure_status.sh
 **Ready state**: Clean master; CI passes and a new VM was set up from the PR #142 branch
