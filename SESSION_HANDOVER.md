@@ -43,7 +43,7 @@
 - code-quality-analyzer: 4.4/5 for code, 4.3/5 for security, 4.2/5 for tests (first 3.0/5) and
   4.6/5 for documentation (first 4.2/5)
 
-## ✅ Terraform Lock File, PR #NN (2026-12-30)
+## ✅ Terraform Lock File, PR #144 (2026-12-30)
 
 - `terraform/.terraform.lock.hcl` is committed, so every copy uses the provider versions of the VM tests above:
   libvirt 0.8.3, local 2.9.1 and null 3.3.2
@@ -91,7 +91,7 @@ PR #142:
 
 ## 🚀 Next Session Priorities
 
-1. Run `test_vm_ssh.sh`, which has not run since PR #142 changed the playbook and PR #NN changed `vm-ssh.sh`.
+1. Run `test_vm_ssh.sh`, which has not run since PR #142 changed the playbook and PR #144 changed `vm-ssh.sh`.
    It creates a VM
 2. Update the pinned Terraform version now and then. It was pinned after the attack on HashiCorp's
    build system on 2026-12-05 (HCSEC-2026-64). On 2026-12-15 HashiCorp reported that all its
@@ -100,7 +100,7 @@ PR #142:
 ## 📝 Startup Prompt for Next Session
 
 ```text
-Read CLAUDE.md to understand our workflow, then continue from PR #NN (the Terraform lock file is committed).
+Read CLAUDE.md to understand our workflow, then continue from PR #144 (the Terraform lock file is committed).
 
 **Immediate priority**: Run `test_vm_ssh.sh`, with approval because it creates a VM (about 15 minutes)
 **Context**: Provisioning takes about 5 minutes, and failed runs are reported as failures without destroying existing VMs
