@@ -35,6 +35,7 @@ cat > "$SANDBOX/bin/genisoimage" << 'EOF'
 [ "${FAIL:-}" = genisoimage ] && exit 1
 [ "${FAIL:-}" = missing_iso ] && exit 0
 cp "${@: -2}" "$SANDBOX"
+echo "$*" > "$SANDBOX/iso_options"
 echo iso > "$2"
 EOF
 cat > "$SANDBOX/bin/chown" << 'EOF'
@@ -76,12 +77,18 @@ rejects() {
 }
 
 fails_when() {
-    ! FAIL="$1" create_iso web-vm developer "$VALID_KEY" && grep -q "ERROR" "$SANDBOX/output"
+    ! FAIL="$1" create_iso web-vm developer "$VALID_KEY" && grep -q "ERROR: $2" "$SANDBOX/output"
 }
 
 runs_no_injected_command() {
     # shellcheck disable=SC2016  # The command must reach the script unexpanded
     ! create_iso "$1"'$(touch '"$SANDBOX/injected"')' developer "$VALID_KEY" && [ ! -e "$SANDBOX/injected" ]
+}
+
+# A key comment is free text, so it must reach the user data unchanged and never act as a sed command
+keeps_key_comment() {
+    local key="${VALID_KEY% *} $1"
+    create_iso web-vm developer "$key" && file_contains user-data "      - $key" && [ ! -e "$SANDBOX/injected" ]
 }
 
 file_contains() {
@@ -100,22 +107,30 @@ check "Never runs a command in the VM name" runs_no_injected_command vm
 check "Rejects a malformed SSH key" rejects "Invalid SSH public key" web-vm developer "not-a-key"
 check "Rejects a private key" rejects "Invalid SSH public key" web-vm developer "-----BEGIN OPENSSH ""PRIVATE KEY-----"
 check "Rejects an invalid username" rejects "Invalid username" web-vm "Bad User" "$VALID_KEY"
+check "Rejects a space later in the username" rejects "Invalid username" web-vm "bad user" "$VALID_KEY"
 check "Rejects a reserved username" rejects "Reserved username" web-vm root "$VALID_KEY"
+
+check "Never runs a command in the key comment" keeps_key_comment "x;touch $SANDBOX/injected;|e;#"
+check "Keeps special characters in the key comment" keeps_key_comment 'me & you | a\b'
 
 check "Accepts valid input" create_iso web-vm developer "$VALID_KEY"
 check "Prints the ISO path" file_contains output "$IMAGES/web-vm-cloudinit.iso"
 check "ISO is not world-readable" test "$(stat -c %a "$IMAGES/web-vm-cloudinit.iso")" = 640
 check "ISO belongs to root:libvirt" file_contains owner "root:libvirt"
 check "SSH key is only validated in a private file" file_contains key_file_mode 600
+check "ISO has the label that cloud-init looks for" grep -q -- "-volid cidata " "$SANDBOX/iso_options"
+check "ISO keeps long file names" grep -q -- "-joliet -rock " "$SANDBOX/iso_options"
+check "Password login is off" file_contains user-data "ssh_pwauth: false"
+check "Root login is off" file_contains user-data "disable_root: true"
 check "User data has the username" file_contains user-data "  - name: developer"
 check "User data has the SSH key" file_contains user-data "      - $VALID_KEY"
 check "User data has the hostname" file_contains user-data "hostname: web-vm"
 check "Metadata has the instance ID" file_contains meta-data "instance-id: web-vm"
 check "No placeholder is left" test -z "$(grep -h PLACEHOLDER "$SANDBOX/user-data" "$SANDBOX/meta-data")"
 
-check "Fails when the ISO cannot be created" fails_when genisoimage
-check "Fails when no ISO appears" fails_when missing_iso
-check "Fails when permissions cannot be set" fails_when chmod
-check "Fails when the owner cannot be set" fails_when chown
+check "Fails when the ISO cannot be created" fails_when genisoimage "Failed to create ISO"
+check "Fails when no ISO appears" fails_when missing_iso "ISO file not created"
+check "Fails when permissions cannot be set" fails_when chmod "Failed to set ISO permissions"
+check "Fails when the owner cannot be set" fails_when chown "Failed to set ISO ownership"
 
 [ "$TESTS_FAILED" -eq 0 ]
