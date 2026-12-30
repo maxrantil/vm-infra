@@ -22,6 +22,42 @@
     dotfiles_repo: "git@github.com:maxrantil/dotfiles.git"
     dotfiles_dir: "{{ user_home }}/.dotfiles"
 
+  pre_tasks:
+    # An existing directory can hold work that is saved nowhere else. Checked outside the
+    # block below, because its rescue section recommends destroying the VM
+    - name: Check if the dotfiles directory already exists
+      stat:
+        path: "{{ dotfiles_dir }}"
+      register: dotfiles_before
+
+    # Untracked files are not listed: the install script creates some itself
+    - name: Look for unsaved work in the existing dotfiles
+      shell: |
+        set -e
+        if [ "$(git rev-parse --show-toplevel 2> /dev/null)" != "$(pwd -P)" ]; then
+          echo "This directory is not a git repository, so its files cannot be checked."
+          echo "To clone the dotfiles from GitHub, move it aside first."
+          exit 0
+        fi
+        git status --porcelain --untracked-files=no
+        git log --oneline HEAD --branches --not --remotes
+        git stash list
+      args:
+        chdir: "{{ dotfiles_dir }}"
+      become: yes
+      become_user: "{{ ansible_user }}"
+      changed_when: false
+      when: dotfiles_before.stat.exists and not (dotfiles_overwrite | default(false) | bool)
+      register: dotfiles_work
+
+    - name: Stop before overwriting unsaved work in the dotfiles
+      fail:
+        msg: |
+          {{ dotfiles_dir }} in the VM may hold work that is saved nowhere else:
+          {{ dotfiles_work.stdout }}
+          Commit and push it in the VM, or run provision-vm.sh with --overwrite-dotfiles to replace it.
+      when: dotfiles_work.stdout | default('') | length > 0
+
   tasks:
     - block:
         - name: Ensure system is up to date
@@ -86,12 +122,6 @@
             state: present
           become_user: "{{ ansible_user }}"
 
-        # An existing directory can hold work that is saved nowhere else, so the rollback must keep it
-        - name: Check if the dotfiles directory already exists
-          stat:
-            path: "{{ dotfiles_dir }}"
-          register: dotfiles_before
-
         # Copy local dotfiles (if --test-dotfiles flag used)
         - name: Copy local dotfiles from host to VM
           synchronize:
@@ -111,6 +141,7 @@
             dest: "{{ dotfiles_dir }}"
             clone: yes
             update: yes
+            force: "{{ dotfiles_overwrite | default(false) | bool }}"
             depth: 1
           become_user: "{{ ansible_user }}"
           when: dotfiles_local_path is not defined or dotfiles_local_path == ''

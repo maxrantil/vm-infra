@@ -4,7 +4,7 @@
 **PRs**: #136 (ShellCheck), #134 (faster provisioning), #135 (keep existing VMs on failure), #137
 (inventory group and test repairs), #138 (report failed playbook runs), #141
 and #142 (Ansible checks), #144 (Terraform lock file), #146 (keep resized disks), #147
-(cloud-init script removed) and #148 (keep existing dotfiles)
+(cloud-init script removed), #148 (keep existing dotfiles) and #149 (stop before overwriting them)
 **Branch**: `master`
 
 ## ✅ Completed Work
@@ -85,11 +85,20 @@ and #142 (Ansible checks), #144 (Terraform lock file), #146 (keep resized disks)
   same run created it
 - `test_existing_dotfiles.sh` runs the playbooks' own dotfiles and rollback tasks in a throwaway directory. It does not
   run in CI. No VM was re-provisioned with this change
-- **Not fixed**, but the README warns about both:
-  - A successful re-run moves the branch in `~/.dotfiles` back to the version on GitHub. Commits that were not pushed
-    disappear from it and are only left in `git reflog`
-  - A re-run with `--test-dotfiles` overwrites files there, including `.git`, with those from the host, without an error
+- PR #149 closes the two gaps it left: a successful re-run dropped unpushed commits, and `--test-dotfiles` overwrote the directory
 - code-quality-analyzer: 4.5/5 for code, 4.4/5 for tests, 4.2/5 for security and 4.6/5 for documentation (first 4.0/5)
+
+## ✅ Unsaved Dotfiles, PR #149 (merged 2026-12-30)
+
+- A re-run on an existing VM stops when `~/.dotfiles` there has uncommitted changes, unpushed commits or stashes. The check
+  is in `pre_tasks`, so Ansible has not changed anything yet, and the rescue message that recommends destroying the VM does not appear
+- `provision-vm.sh --overwrite-dotfiles` skips the check and replaces the work. Repeated runs with `--test-dotfiles` need it
+  when the directory on the host has uncommitted or unpushed work, because the VM gets a copy of it
+- A directory that is not a git repository stops the run too
+- Not checked: untracked files. The install script creates some itself
+- `test_existing_dotfiles.sh` covers this with the playbooks' own tasks, and `test_rollback_existing_vm.sh` the option. They do
+  not run in CI. No VM was re-provisioned with this change
+- code-quality-analyzer: 4.5/5 for code, tests and security, and 4.6/5 for documentation (first 4.2/5)
 
 ## 📊 Measurements (2 GB, 2 vCPU VM)
 
@@ -143,10 +152,14 @@ PR #148:
 - [x] code-quality-analyzer: scores in the existing dotfiles section, including security
 - [ ] Others, including security-validator: not run
 
+PR #149:
+
+- [x] code-quality-analyzer: scores in the unsaved dotfiles section, including security
+- [ ] Others, including security-validator: not run
+
 ## 🚀 Next Session Priorities
 
-1. Decide what a re-run should do with unpushed commits in `~/.dotfiles`, also with `--test-dotfiles`: stop with an
-   error, or keep the directory as it is
+1. Test a re-run on a temporary VM, with approval: clean, with an uncommitted change, and with `--overwrite-dotfiles`
 2. Free up space on the host, which is 95% full
 3. Update the pinned Terraform version now and then. It was pinned after the attack on HashiCorp's
    build system on 2026-12-05 (HCSEC-2026-64). On 2026-12-15 HashiCorp reported that all its
@@ -155,12 +168,12 @@ PR #148:
 ## 📝 Startup Prompt for Next Session
 
 ```text
-Read CLAUDE.md to understand our workflow, then continue from PR #148 (a failed re-run keeps existing dotfiles).
+Read CLAUDE.md to understand our workflow, then continue from PR #149 (a re-run stops before it overwrites unsaved dotfiles).
 
-**Immediate priority**: Stop a re-run of `provision-vm.sh` from dropping unpushed commits in `~/.dotfiles` (about 1 hour)
-**Context**: Re-provisioning keeps the disks of existing VMs, but can still replace work in `~/.dotfiles`. Push it first, and do not use `--test-dotfiles` there
+**Immediate priority**: Test re-running `provision-vm.sh` on a temporary VM, with approval because it creates a VM (about 1 hour)
+**Context**: Re-provisioning keeps the disks of existing VMs and stops when their `~/.dotfiles` has unsaved work; tested without a VM so far
 **Reference docs**: SESSION_HANDOVER.md, docs/MULTI-VM-WORKFLOW.md
 **Ready state**: Clean master, CI passes
 
-**Expected scope**: The fix with a test that fails without it. Then a list of what can be deleted on the host, for Doctor Hubert to approve
+**Expected scope**: The three re-runs behave as described. Then a list of what can be deleted on the host, for Doctor Hubert to approve
 ```
