@@ -69,7 +69,12 @@ and #142 (Ansible checks), #144 (Terraform lock file), PR #146 (keep resized dis
   `ignore_changes` in `terraform/main.tf` now covers `size` too, so `disk_size` applies to new VMs only
 - `terraform plan` for `web` reports no changes with its real memory and vCPUs (6144 MB, 4). With other
   values it still replaces the VM definition, but keeps the disk. Nothing was applied
-- `test_base_image.sh` checks the setting
+- `test_base_image.sh` checks the setting. It does not run in CI
+- `docs/MULTI-VM-WORKFLOW.md` describes how to grow a disk
+- After the merge, re-provision `web` with `6144 4`. The script's defaults would recreate the VM around its disk
+- code-quality-analyzer: 4.5/5 for code, 3.5/5 for tests, 4.5/5 for security and 3.5/5 for documentation.
+  The test accepted a commented-out setting and the user docs did not mention the new behavior; both
+  fixed, not scored again
 - The host disk is 95% full (14 GB free), and VM disks can still grow into that space
 
 ## 📊 Measurements (2 GB, 2 vCPU VM)
@@ -115,7 +120,8 @@ PR #144:
 
 PR #146:
 
-- [ ] code-quality-analyzer: pending
+- [x] code-quality-analyzer: scores in the resized disks section, including security
+- [ ] Others, including security-validator: not run
 
 ## 🚀 Next Session Priorities
 
@@ -130,10 +136,10 @@ PR #146:
 ```text
 Read CLAUDE.md to understand our workflow, then continue from PR #146 (re-provisioning keeps resized VM disks).
 
-**Immediate priority**: Decide whether to repair or delete `test-cloudinit.sh` (about 30 minutes)
-**Context**: Provisioning takes about 5 minutes, and failed runs are reported as failures without destroying existing VMs
-**Reference docs**: SESSION_HANDOVER.md, test-cloudinit.sh, tests/test_vm_ssh.sh
-**Ready state**: Clean master; CI passes, and so do the rollback and SSH tests on real VMs
+**Immediate priority**: Merge PR #146 if it is still open, then find out what fills the host disk (95% full)
+**Context**: Until PR #146 is merged, running `provision-vm.sh web` from master would delete the data of `web`
+**Reference docs**: SESSION_HANDOVER.md, docs/MULTI-VM-WORKFLOW.md
+**Ready state**: Branch fix/keep-resized-disks is pushed and clean
 
-**Expected scope**: `test-cloudinit.sh` is gone, or runs all its checks, fails when one fails and deletes its VM
+**Expected scope**: A list of what can be deleted, for Doctor Hubert to approve. Then decide on `test-cloudinit.sh`
 ```
