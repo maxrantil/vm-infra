@@ -3,8 +3,8 @@
 **Date**: 2026-12-30
 **PRs**: #136 (ShellCheck), #134 (faster provisioning), #135 (keep existing VMs on failure), #137
 (inventory group and test repairs), #138 (report failed playbook runs), #141
-and #142 (Ansible checks), #144 (Terraform lock file)
-**Branch**: `master`
+and #142 (Ansible checks), #144 (Terraform lock file), PR #146 (keep resized disks)
+**Branch**: `fix/keep-resized-disks`
 
 ## ✅ Completed Work
 
@@ -61,6 +61,17 @@ and #142 (Ansible checks), #144 (Terraform lock file)
 - code-quality-analyzer: 4.5/5 for code, 4.3/5 for tests (first 3.5/5), 4.5/5 for security and 4.6/5 for
   documentation
 
+## 🔄 Resized VM Disks, PR #146
+
+- The disk of the VM `web` was grown from 37 to 42 GiB on 2026-12-30 while it ran: `virsh blockresize`
+  on the host, then `growpart` and `resize2fs` in the VM. This was done outside Terraform
+- Terraform planned to replace that disk to get back to the default 20 GB, which would have deleted its data.
+  `ignore_changes` in `terraform/main.tf` now covers `size` too, so `disk_size` applies to new VMs only
+- `terraform plan` for `web` reports no changes with its real memory and vCPUs (6144 MB, 4). With other
+  values it still replaces the VM definition, but keeps the disk. Nothing was applied
+- `test_base_image.sh` checks the setting
+- The host disk is 95% full (14 GB free), and VM disks can still grow into that space
+
 ## 📊 Measurements (2 GB, 2 vCPU VM)
 
 | Run | Total | System upgrade |
@@ -102,17 +113,22 @@ PR #144:
 - [x] code-quality-analyzer: scores in the Terraform lock file section, including security
 - [ ] Others, including security-validator: not run
 
+PR #146:
+
+- [ ] code-quality-analyzer: pending
+
 ## 🚀 Next Session Priorities
 
-1. Decide whether to repair or delete `test-cloudinit.sh`. `test_vm_ssh.sh` and the setup of a VM cover most of it
-2. Update the pinned Terraform version now and then. It was pinned after the attack on HashiCorp's
+1. Free up space on the host, which is 95% full
+2. Decide whether to repair or delete `test-cloudinit.sh`. `test_vm_ssh.sh` and the setup of a VM cover most of it
+3. Update the pinned Terraform version now and then. It was pinned after the attack on HashiCorp's
    build system on 2026-12-05 (HCSEC-2026-64). On 2026-12-15 HashiCorp reported that all its
    published releases are authentic and that it found no evidence of stolen signing keys
 
 ## 📝 Startup Prompt for Next Session
 
 ```text
-Read CLAUDE.md to understand our workflow, then continue from PR #144 (the Terraform lock file is committed).
+Read CLAUDE.md to understand our workflow, then continue from PR #146 (re-provisioning keeps resized VM disks).
 
 **Immediate priority**: Decide whether to repair or delete `test-cloudinit.sh` (about 30 minutes)
 **Context**: Provisioning takes about 5 minutes, and failed runs are reported as failures without destroying existing VMs
