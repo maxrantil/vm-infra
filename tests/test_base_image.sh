@@ -1,5 +1,5 @@
 #!/bin/bash
-# ABOUTME: Tests that base image updates cannot destroy existing VM disks
+# ABOUTME: Tests that base image updates and size mismatches cannot destroy existing VM disks
 # Existing disks are copy-on-write overlays: replacing or deleting their base loses data
 
 set -euo pipefail
@@ -27,6 +27,10 @@ ignores_base_image_changes() {
     grep -qE 'ignore_changes\s*=\s*\[.*base_volume_name.*\]' <<< "$(vm_disk_block)"
 }
 
+ignores_size_changes() {
+    grep -qE 'ignore_changes\s*=\s*\[(.*[ ,])?size[], ]' <<< "$(vm_disk_block)"
+}
+
 base_image_is_dated() {
     grep -qE 'base_volume_name\s*=\s*"ubuntu-22\.04-base-20[0-9]{6}\.qcow2"' <<< "$(vm_disk_block)"
 }
@@ -36,6 +40,7 @@ docs_never_delete_base_image() {
 }
 
 check "Existing VM disks survive a base image change" ignores_base_image_changes
+check "Existing VM disks survive a size mismatch" ignores_size_changes
 check "Base image filename carries its release date" base_image_is_dated
 check "Docs never instruct deleting a base image" docs_never_delete_base_image
 
